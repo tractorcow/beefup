@@ -7,10 +7,13 @@ import { describe, it } from "node:test";
 import {
   BeefupConfigFileName,
   CliOptionFlags,
+  DefaultLogLevel,
   DefaultPackageRoot,
+  LogLevels,
 } from "../config/types.js";
 import { BeefupError } from "../errors.js";
 import { writeJsonFile } from "../fsutil.js";
+import { createLogger, getLogger, LogPrefixes, setLogger } from "../log.js";
 import { LockfileNames } from "./types.js";
 import {
   expandPackageRootPatterns,
@@ -18,6 +21,7 @@ import {
   packageRelativeFromGitPath,
   resolveCommandPackageRoots,
   resolvePackageRoot,
+  resolveRepoLogLevel,
 } from "./package-root.js";
 
 /**
@@ -206,6 +210,77 @@ describe("resolveCommandPackageRoots", () => {
         [DefaultPackageRoot, "shared", "lambdas/api"]
       );
     } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("resolveRepoLogLevel", () => {
+  it("applies repo quiet before package roots are resolved", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-repo-log-"));
+    const lines: string[] = [];
+    const previous = getLogger();
+    try {
+      await writeJsonFile(path.join(dir, BeefupConfigFileName), {
+        logLevel: LogLevels.Quiet,
+      });
+      const level = await resolveRepoLogLevel({ startDir: dir });
+      setLogger(
+        createLogger({
+          level,
+          write: (line) => {
+            lines.push(line);
+          },
+        })
+      );
+      getLogger().warn("during package-root resolution");
+      assert.equal(level, LogLevels.Quiet);
+      assert.deepEqual(lines, []);
+    } finally {
+      setLogger(previous);
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lets a CLI log level win over repo quiet", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-repo-log-cli-"));
+    try {
+      await writeJsonFile(path.join(dir, BeefupConfigFileName), {
+        logLevel: LogLevels.Quiet,
+      });
+      assert.equal(
+        await resolveRepoLogLevel({
+          startDir: dir,
+          cliLogLevel: LogLevels.Debug,
+        }),
+        LogLevels.Debug
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("defaults to warn when the repo sets no log level", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-repo-log-default-"));
+    const lines: string[] = [];
+    const previous = getLogger();
+    try {
+      const level = await resolveRepoLogLevel({ startDir: dir });
+      setLogger(
+        createLogger({
+          level,
+          write: (line) => {
+            lines.push(line);
+          },
+        })
+      );
+      getLogger().warn("during package-root resolution");
+      assert.equal(level, DefaultLogLevel);
+      assert.deepEqual(lines, [
+        `${LogPrefixes.Warn} during package-root resolution\n`,
+      ]);
+    } finally {
+      setLogger(previous);
       await rm(dir, { recursive: true, force: true });
     }
   });

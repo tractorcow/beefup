@@ -10,19 +10,21 @@ Run Beefup from the project root (the git root, or `--dir`). Use `--package-root
 
 ## Logging
 
-Progress logs go to **stderr** so the report on stdout stays clean. Default is warnings and errors only.
+Progress logs go to **stderr** so the report on stdout stays clean. The default is warnings and errors only, or `logLevel` in project config. A CLI verbosity flag overrides that.
 
 | Option | Level | What it prints |
 | --- | --- | --- |
 | *(default)* | `warn` | `warning:` and `error:` |
-| `--quiet`, `-q` | `quiet` | `error:` only |
+| `--quiet`, `-q` | `quiet` | `error:` lines, plus the one Safe Chain bypass warning when `--no-safe-chain` is set |
 | `--verbose`, `-V` | `info` | major steps with timings, plus package-manager and scanner commands |
 | `--debug` | `debug` | verbose plus git/subprocess argv, cwd, byte sizes, and exit codes |
 | `--log-level <level>` | `quiet`, `warn`, `info`, or `debug` | same as the shortcuts; last flag wins |
 
 Use `--verbose` or `--debug` when a command looks stuck (lockfile regeneration, frozen install, audit, `git show` of a large lockfile).
 
-npm and pnpm output from lockfile regeneration and frozen installs is shown on the terminal while the command runs. `--quiet-pm` hides that output and prints it only when the command fails. Audit and vulnerability-scan output stays captured either way.
+npm and pnpm output from lockfile regeneration and frozen installs is shown on the terminal while the command runs. `--quiet-pm` hides that output and prints it only when the command fails. Only that flag hides it. Audit and vulnerability-scan output stays captured either way.
+
+`--no-safe-chain` is invocation-only. It prints one `warning:` on stderr even when the log level is `quiet`.
 
 ## Contents
 

@@ -5,7 +5,9 @@ import { loadConfigFromDir } from "../config/load.js";
 import {
   BeefupConfigFileName,
   CliOptionFlags,
+  DefaultLogLevel,
   DefaultPackageRoot,
+  type LogLevel,
 } from "../config/types.js";
 import { BeefupError } from "../errors.js";
 import { pathExists } from "../fsutil.js";
@@ -99,6 +101,28 @@ export async function resolveCommandPackageRoots(options: {
     projectRoot: startDir,
     packageRoots: [resolvePackageRoot(startDir, DefaultPackageRoot)],
   };
+}
+
+/**
+ * Log level in effect before package roots are expanded.
+ * A CLI level wins. Otherwise this is the repo config directory's `logLevel`,
+ * so a quiet config applies while roots are resolved. A single package root
+ * can still narrow the level afterwards via `resolveLogLevel`.
+ */
+export async function resolveRepoLogLevel(options: {
+  startDir: string;
+  gitRoot?: string;
+  cliLogLevel?: LogLevel;
+}): Promise<LogLevel> {
+  if (options.cliLogLevel) {
+    return options.cliLogLevel;
+  }
+  const configDir = await resolveConfigDir(
+    path.resolve(options.startDir),
+    options.gitRoot
+  );
+  const repo = await loadConfigFromDir(configDir);
+  return repo.logLevel ?? DefaultLogLevel;
 }
 
 /**

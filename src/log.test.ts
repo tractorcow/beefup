@@ -35,6 +35,14 @@ describe("createLogger", () => {
     assert.deepEqual(lines, [`${LogPrefixes.Error} boom\n`]);
   });
 
+  it("writes warnAlways even at quiet", () => {
+    const lines: string[] = [];
+    const log = capturingLogger(LogLevels.Quiet, lines);
+    log.warn("hidden");
+    log.warnAlways("bypass");
+    assert.deepEqual(lines, [`${LogPrefixes.Warn} bypass\n`]);
+  });
+
   it("writes warnings at the default warn level", () => {
     const lines: string[] = [];
     const log = capturingLogger(LogLevels.Warn, lines);

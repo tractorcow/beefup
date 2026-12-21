@@ -58,6 +58,31 @@ async function which(bin: string): Promise<string | undefined> {
   }
 }
 
+/** Avoids repeating the unprotected-install warning for every package root. */
+let announcedUnprotectedPm = false;
+
+/**
+ * Warns once per process when Beefup will invoke npm or pnpm without Safe Chain.
+ * The notice is written even at quiet, because that is the only signal the bypass is on.
+ */
+function warnUnprotectedPm(): void {
+  if (announcedUnprotectedPm) {
+    return;
+  }
+  announcedUnprotectedPm = true;
+  getLogger().warnAlways(
+    `Safe Chain is disabled (${CliOptionFlags.NoSafeChain}); lockfile updates and installs run through unprotected npm/pnpm`
+  );
+}
+
+/**
+ * Forgets that the unprotected package-manager warning was already printed.
+ * Tests call this so a later bypass can assert the warning again.
+ */
+export function resetUnprotectedPmWarning(): void {
+  announcedUnprotectedPm = false;
+}
+
 /**
  * Locates a Safe Chain–protected package manager binary and prefix args.
  * With `noSafeChain`, uses the raw npm/pnpm binary instead of requiring a wrapper.
@@ -69,6 +94,7 @@ export async function resolveProtectedPm(
   options: ResolveProtectedPmOptions = {}
 ): Promise<ProtectedPm> {
   if (options.noSafeChain) {
+    warnUnprotectedPm();
     const pm = await resolveRawPm(packageManager);
     getLogger().debug(`using unprotected ${pm.bin}`);
     return pm;
