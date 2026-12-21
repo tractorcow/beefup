@@ -16,7 +16,10 @@ import {
 } from "../config/types.js";
 import { BeefupError } from "../errors.js";
 import { createLogger, getLogger, setLogger } from "../log.js";
-import { resolveCommandPackageRoots } from "../project/package-root.js";
+import {
+  resolveCommandPackageRoots,
+  resolveRepoLogLevel,
+} from "../project/package-root.js";
 import { BEEFUP_DIR, BeefupSnapshots } from "../project/paths.js";
 import { securityFindingCountLabel } from "../report/shared.js";
 import type { StageReport } from "../report/types.js";
@@ -101,6 +104,14 @@ export async function main(argv = process.argv): Promise<number> {
 
     const startDir = path.resolve(args.dir ?? process.cwd());
     const gitRoot = await gitToplevel(startDir);
+    // Repo log level covers package-root resolution. A single root may override it after.
+    if (args.logLevel === undefined) {
+      setLogger(
+        createLogger({
+          level: await resolveRepoLogLevel({ startDir, gitRoot }),
+        })
+      );
+    }
     const { projectRoot, packageRoots } = await resolveCommandPackageRoots({
       startDir,
       cliPackageRoots: args.packageRoot,
@@ -112,7 +123,6 @@ export async function main(argv = process.argv): Promise<number> {
           level: await resolveLogLevel({
             projectRoot,
             packageRoots,
-            cliLogLevel: args.logLevel,
           }),
         })
       );

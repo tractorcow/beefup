@@ -138,7 +138,7 @@ export async function runReport(options: ReportOptions): Promise<StageReport> {
     options.mode ?? parseUpgradeMode(previous?.mode)
   );
   const format = options.format ?? config.format;
-  const noSafeChain = options.noSafeChain === true || config.noSafeChain;
+  const noSafeChain = options.noSafeChain === true;
   const strategy =
     options.strategy ??
     parseStrategy(previous?.strategy) ??

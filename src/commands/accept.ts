@@ -65,8 +65,8 @@ export async function runAccept(options: AcceptOptions): Promise<AcceptResult> {
   }
 
   const config = await loadConfig(projectRoot, packageRoot.absolute);
-  const noSafeChain = options.noSafeChain === true || config.noSafeChain;
-  const quietPm = options.quietPm === true || config.quietPm;
+  const noSafeChain = options.noSafeChain === true;
+  const quietPm = options.quietPm === true;
   const format = options.format ?? config.format;
   const protectedPm = await resolveProtectedPm(project.packageManager, {
     noSafeChain,

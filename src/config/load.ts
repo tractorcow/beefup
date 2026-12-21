@@ -68,12 +68,6 @@ function parsePartial(raw: unknown): Partial<BeefupConfig> {
   if (typeof input.preserveOverrides === "boolean") {
     partial.preserveOverrides = input.preserveOverrides;
   }
-  if (typeof input.noSafeChain === "boolean") {
-    partial.noSafeChain = input.noSafeChain;
-  }
-  if (typeof input.quietPm === "boolean") {
-    partial.quietPm = input.quietPm;
-  }
   if (isStageStrategy(input.strategy)) {
     partial.strategy = input.strategy;
   }
@@ -135,12 +129,6 @@ function mergePartials(partials: Partial<BeefupConfig>[]): Partial<BeefupConfig>
     }
     if (part.preserveOverrides !== undefined) {
       merged.preserveOverrides = part.preserveOverrides;
-    }
-    if (part.noSafeChain !== undefined) {
-      merged.noSafeChain = part.noSafeChain;
-    }
-    if (part.quietPm !== undefined) {
-      merged.quietPm = part.quietPm;
     }
     if (part.strategy !== undefined) {
       merged.strategy = part.strategy;

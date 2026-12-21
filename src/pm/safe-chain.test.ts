@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { withIsolatedPathStubs } from "../__tests__/with-safe-chain-stubs.js";
-import { CliOptionFlags } from "../config/types.js";
+import { CliOptionFlags, LogLevels } from "../config/types.js";
 import { BeefupError } from "../errors.js";
+import { createLogger, getLogger, setLogger } from "../log.js";
 import { PackageManagers } from "../project/types.js";
 import {
   aikidoBinName,
+  resetUnprotectedPmWarning,
   resolveProtectedPm,
   SafeChainBins,
   SafeChainCliFlags,
@@ -64,6 +66,31 @@ describe("safe-chain helpers", () => {
         SafeChainCliFlags.LoggingSilent,
       ]);
     });
+  });
+
+  it("warns once when Safe Chain is bypassed, even at quiet", async () => {
+    resetUnprotectedPmWarning();
+    const lines: string[] = [];
+    const previous = getLogger();
+    setLogger(
+      createLogger({
+        level: LogLevels.Quiet,
+        write: (line) => {
+          lines.push(line);
+        },
+      })
+    );
+    try {
+      await withIsolatedPathStubs([PackageManagers.Pnpm], async () => {
+        await resolveProtectedPm(PackageManagers.Pnpm, { noSafeChain: true });
+        await resolveProtectedPm(PackageManagers.Pnpm, { noSafeChain: true });
+      });
+    } finally {
+      setLogger(previous);
+    }
+    assert.equal(lines.length, 1);
+    assert.match(lines[0] ?? "", /Safe Chain is disabled/);
+    assert.match(lines[0] ?? "", new RegExp(CliOptionFlags.NoSafeChain));
   });
 
   it("uses the raw package manager when noSafeChain is set", async () => {

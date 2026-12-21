@@ -37,6 +37,11 @@ export interface Logger {
   error(message: string): void;
   /** Writes a warning line when the level is warn or higher. */
   warn(message: string): void;
+  /**
+   * Writes a warning line even at quiet.
+   * Used for security notices that must stay visible when verbosity is lowered.
+   */
+  warnAlways(message: string): void;
   /** Writes an info line when the level is info or debug. */
   info(message: string): void;
   /** Writes a debug line when the level is debug. */
@@ -49,6 +54,7 @@ export interface Logger {
 
 /**
  * Builds a logger that writes lines at or above `level`. Errors always write.
+ * `warnAlways` writes a warning at every level, including quiet.
  * Default destination is stderr so reports on stdout stay clean.
  */
 export function createLogger(options: CreateLoggerOptions): Logger {
@@ -64,6 +70,9 @@ export function createLogger(options: CreateLoggerOptions): Logger {
       if (rank >= LogLevelRank[LogLevels.Warn]) {
         write(`${LogPrefixes.Warn} ${message}\n`);
       }
+    },
+    warnAlways(message) {
+      write(`${LogPrefixes.Warn} ${message}\n`);
     },
     info(message) {
       if (rank >= LogLevelRank[LogLevels.Info]) {

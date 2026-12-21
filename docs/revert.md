@@ -29,8 +29,8 @@ There is no policy gate: prior was previously live. Scripts may run, same as acc
 | `--dir` | path | current working directory |
 | `--package-root` | path | project root, or `packageRoot` in project config (repeatable) |
 | `--format` | `html`, `markdown`, `text` | config `format`, else `html` |
-| `--no-safe-chain` | flag | config `noSafeChain` (the flag forces Safe Chain off) |
-| `--quiet-pm` | flag | config `quietPm` (the flag hides npm/pnpm output unless the install fails) |
+| `--no-safe-chain` | flag | off (this flag is the only way to bypass Safe Chain) |
+| `--quiet-pm` | flag | off (hides npm/pnpm output unless the install fails) |
 | `--quiet`, `-q` | flag | off (suppress warnings) |
 | `--verbose`, `-V` | flag | off (log major steps and timings to stderr) |
 | `--debug` | flag | off (also log git and subprocess commands) |

@@ -63,15 +63,24 @@ let announcedUnprotectedPm = false;
 
 /**
  * Warns once per process when Beefup will invoke npm or pnpm without Safe Chain.
+ * The notice is written even at quiet, because that is the only signal the bypass is on.
  */
 function warnUnprotectedPm(): void {
   if (announcedUnprotectedPm) {
     return;
   }
   announcedUnprotectedPm = true;
-  getLogger().warn(
-    `Safe Chain is disabled (${CliOptionFlags.NoSafeChain} or config noSafeChain); lockfile updates and installs run through unprotected npm/pnpm`
+  getLogger().warnAlways(
+    `Safe Chain is disabled (${CliOptionFlags.NoSafeChain}); lockfile updates and installs run through unprotected npm/pnpm`
   );
+}
+
+/**
+ * Forgets that the unprotected package-manager warning was already printed.
+ * Tests call this so a later bypass can assert the warning again.
+ */
+export function resetUnprotectedPmWarning(): void {
+  announcedUnprotectedPm = false;
 }
 
 /**

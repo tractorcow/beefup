@@ -14,7 +14,7 @@ Later sources win on conflict:
 4. Repo `pnpm-workspace.yaml#beefup`
 5. The package being upgraded: `package.json#beefup`
 6. That package’s `pnpm-workspace.yaml#beefup`
-7. CLI flags for the same fields. `--mode`, `--strategy`, `--format`, `--package-root`, and `--log-level` (also `--quiet`, `--verbose`, `--debug`) replace the configured value. `--preserve-overrides`, `--no-safe-chain`, and `--quiet-pm` force that option on.
+7. CLI flags for the same fields. `--mode`, `--strategy`, `--format`, `--package-root`, and `--log-level` (also `--quiet`, `--verbose`, `--debug`) replace the configured value. `--preserve-overrides` forces that option on. `--no-safe-chain` and `--quiet-pm` are invocation-only (see below).
 
 When the package root is `.`, the repo and package files are the same path and are not applied twice.
 
@@ -29,8 +29,6 @@ When the package root is `.`, the repo and package files are the same path and a
   "bannedRanges": ["latest", "*"],
   "preferExact": true,
   "preserveOverrides": false,
-  "noSafeChain": false,
-  "quietPm": false,
   "alignment": "error",
   "alignedGroups": [
     {
@@ -52,15 +50,13 @@ When the package root is `.`, the repo and package files are the same path and a
 | `bannedRanges` | string[] | `["latest", "*"]` | Dependency specs that fail policy after re-pin. |
 | `preferExact` | boolean | `true` | Warn when a leftover range such as `^1.2.3` remains. |
 | `preserveOverrides` | boolean | `false` | When `true`, leave `overrides` unchanged during stage. When `false`, rewrite and re-pin override targets like direct deps. CLI `--preserve-overrides` forces `true`. |
-| `noSafeChain` | boolean | `false` | When `true`, run npm or pnpm directly instead of through Safe Chain. CLI `--no-safe-chain` forces `true`. |
-| `quietPm` | boolean | `false` | When `true`, hide npm/pnpm output unless the command fails. CLI `--quiet-pm` forces `true`. |
 | `alignment` | `error`, `warn` | `error` | Default for aligned-group mismatches. |
 | `alignedGroups` | object[] | `[]` | Groups of packages that must share a version; `onMismatch` may override `alignment` per group. |
 | `packageRoot` | string or string[] | `.` | Package directories (literal paths or globs) relative to the config file. Each must contain `package.json` and a lockfile. |
 
 `.beefup.json` is the whole object. In `package.json` / `pnpm-workspace.yaml` the object is nested under `beefup`.
 
-The command name, a rewind git ref, `--dir`, `--help`, and `--version` are invocation arguments. They are not config fields.
+The command name, a rewind git ref, `--dir`, `--no-safe-chain`, `--quiet-pm`, `--help`, and `--version` are invocation arguments. They are not config fields. A `noSafeChain` or `quietPm` key in a config file is ignored. Safe Chain stays on unless the person running the command passes `--no-safe-chain`. Package-manager output stays visible unless they pass `--quiet-pm`. `--no-safe-chain` prints one stderr warning even when the log level is `quiet`.
 
 ## Package roots
 

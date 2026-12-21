@@ -42,7 +42,7 @@ Proposal reports appear after `stage`. Applied reports appear after `accept`, `r
 | `--format` | `html`, `markdown`, `text` | config `format`, else `html` (`report.json` is always written) |
 | `--mode` | `same-major`, `latest` | last report, else `same-major` / project config |
 | `--strategy` | `worktree`, `inplace` | last report, else config `strategy`, else `worktree` |
-| `--no-safe-chain` | flag | config `noSafeChain` (the flag forces Safe Chain off) |
+| `--no-safe-chain` | flag | off (this flag is the only way to bypass Safe Chain) |
 | `--quiet`, `-q` | flag | off (suppress warnings) |
 | `--verbose`, `-V` | flag | off (log major steps and timings to stderr) |
 | `--debug` | flag | off (also log git and subprocess commands) |

@@ -60,8 +60,8 @@ export async function runStage(options: StageOptions): Promise<StageReport> {
     options.preserveOverrides === true || config.preserveOverrides;
   const strategyName = options.strategy ?? config.strategy;
   const format = options.format ?? config.format;
-  const noSafeChain = options.noSafeChain === true || config.noSafeChain;
-  const quietPm = options.quietPm === true || config.quietPm;
+  const noSafeChain = options.noSafeChain === true;
+  const quietPm = options.quietPm === true;
   log.info(
     `staging ${packageRoot.relative} with ${project.packageManager} (${strategyName}, ${config.mode})`
   );

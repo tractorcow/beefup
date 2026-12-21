@@ -170,9 +170,9 @@ OPTIONS:
     ${CliOptionFlags.Dir} <path>                 Project directory (default: cwd)
     ${CliOptionFlags.PackageRoot} <path>       Directory with package.json and lockfile (repeatable; default: project root or config)
     ${CliOptionFlags.Format} ${Object.values(ReportFormats).join("|")}  Human-readable file under ${BEEFUP_DIR}/report (default: config or ${ReportFormats.Html}; ${ReportFileNames.Json} is always written)
-    ${CliOptionFlags.NoSafeChain}            Bypass Safe Chain and use npm/pnpm directly (or config noSafeChain)
+    ${CliOptionFlags.NoSafeChain}            Bypass Safe Chain and use npm/pnpm directly
     ${CliOptionFlags.PreserveOverrides}       Leave package.json / workspace overrides unchanged during stage
-    ${CliOptionFlags.QuietPm}              Hide npm/pnpm output unless the command fails (or config quietPm)
+    ${CliOptionFlags.QuietPm}              Hide npm/pnpm output unless the command fails
     ${CliOptionFlags.Quiet}, ${CliOptionFlags.QuietShort}                Suppress warnings
     ${CliOptionFlags.Verbose}, ${CliOptionFlags.VerboseShort}            Log major steps to stderr
     ${CliOptionFlags.Debug}                   Log steps, timings, and subprocess commands
