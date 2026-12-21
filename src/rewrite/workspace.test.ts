@@ -143,6 +143,53 @@ importers:
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("re-pins pnpm dependencies from the project document of a two-document lockfile", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-repin-pnpm12-"));
+    try {
+      await writeJsonFile(path.join(dir, "package.json"), {
+        name: "demo",
+        dependencies: { express: "^4.18.0" },
+      });
+      await writeFile(
+        path.join(dir, LockfileNames.Pnpm),
+        `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.30.1
+        version: 12.30.1
+packages:
+  pnpm@12.30.1:
+    version: 12.30.1
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      express:
+        specifier: ^4.18.0
+        version: 4.18.2
+packages:
+  express@4.18.2:
+    version: 4.18.2
+`
+      );
+
+      await repinWorkspace(
+        dir,
+        lockfilePathFor(dir, LockfileNames.Pnpm),
+        PackageManagers.Pnpm
+      );
+
+      const pkg = await readJsonFile<PackageJson>(path.join(dir, "package.json"));
+      assert.equal(pkg.dependencies?.express, "4.18.2");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("rewriteWorkspace", () => {
