@@ -1,15 +1,32 @@
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { stringify as stringifyYaml } from "yaml";
+
 import { BeefupError } from "../errors.js";
-import { removePath } from "../fsutil.js";
+import { copyFileTo, pathExists, removePath } from "../fsutil.js";
+import {
+  parsePnpmLockfileDocuments,
+  pnpmLockfileInstallInventory,
+} from "../lockfile/pnpm.js";
 import { resolveCveLiteBin } from "../pm/cve-lite-bin.js";
 import type { ProcessRunner, RunResult } from "../pm/runner.js";
-import { PackageManagers, type PackageManager } from "../project/types.js";
+import { LockfileNames, PackageManagers, type PackageManager } from "../project/types.js";
 import { mergeFindings, type SecurityFinding } from "./classify.js";
 import { parseCveLiteJson } from "./cve-lite.js";
 import { parseNpmAuditJson } from "./npm-audit.js";
+
+/** Manifest copied into a temporary cve-lite scan root. */
+const ScanManifestNames = {
+  PackageJson: "package.json",
+  PnpmWorkspace: "pnpm-workspace.yaml",
+} as const;
+
+/**
+ * Leaves the original scan root in place when no temporary inventory is needed.
+ */
+async function keepScanRoot(): Promise<void> {}
 
 /** Filename prefix cve-lite writes when invoked with `--json`. */
 const CveLiteScanFilePrefix = "cve-lite-scan-";
@@ -67,6 +84,59 @@ async function readCveLiteJsonPayload(
 }
 
 /**
+ * Builds a cve-lite scan root whose pnpm lockfile unions boot and project packages.
+ * Single-document lockfiles and npm projects scan the original tree.
+ */
+async function prepareCveLiteScanRoot(
+  projectRoot: string,
+  packageManager: PackageManager
+): Promise<{ root: string; cleanup: () => Promise<void> }> {
+  if (packageManager !== PackageManagers.Pnpm) {
+    return { root: projectRoot, cleanup: keepScanRoot };
+  }
+  const lockfilePath = path.join(projectRoot, LockfileNames.Pnpm);
+  if (!(await pathExists(lockfilePath))) {
+    return { root: projectRoot, cleanup: keepScanRoot };
+  }
+  const documents = parsePnpmLockfileDocuments(await readFile(lockfilePath, "utf8"));
+  if (documents.length < 2) {
+    return { root: projectRoot, cleanup: keepScanRoot };
+  }
+
+  const scanRoot = await mkdtemp(path.join(os.tmpdir(), "beefup-cve-lock-"));
+  try {
+    const packageJson = path.join(projectRoot, ScanManifestNames.PackageJson);
+    if (await pathExists(packageJson)) {
+      await copyFileTo(packageJson, path.join(scanRoot, ScanManifestNames.PackageJson));
+    }
+    const workspaceYaml = path.join(projectRoot, ScanManifestNames.PnpmWorkspace);
+    if (await pathExists(workspaceYaml)) {
+      await copyFileTo(
+        workspaceYaml,
+        path.join(scanRoot, ScanManifestNames.PnpmWorkspace)
+      );
+    }
+    await writeFile(
+      path.join(scanRoot, LockfileNames.Pnpm),
+      stringifyYaml(pnpmLockfileInstallInventory(documents)),
+      "utf8"
+    );
+  } catch (error) {
+    await removePath(scanRoot);
+    throw error;
+  }
+  return {
+    root: scanRoot,
+    /**
+     * Removes the temporary cve-lite scan root after the scan finishes.
+     */
+    cleanup: async () => {
+      await removePath(scanRoot);
+    },
+  };
+}
+
+/**
  * Runs cve-lite against `projectRoot` with cwd isolated so scan files are not
  * written into the live or staged tree.
  */
@@ -111,9 +181,13 @@ export async function scanProject(options: {
   }
   const auditFindings = parseNpmAuditJson(auditRaw);
 
+  const cveRoot = await prepareCveLiteScanRoot(
+    projectRoot,
+    options.packageManager
+  );
   let cveFindings: SecurityFinding[] = [];
   try {
-    cveFindings = await scanWithCveLite(projectRoot, options.runner);
+    cveFindings = await scanWithCveLite(cveRoot.root, options.runner);
   } catch (error) {
     if (error instanceof BeefupError) {
       throw error;
@@ -121,6 +195,8 @@ export async function scanProject(options: {
     throw new BeefupError(
       `cve-lite scan failed: ${error instanceof Error ? error.message : String(error)}`
     );
+  } finally {
+    await cveRoot.cleanup();
   }
 
   return mergeFindings([...auditFindings, ...cveFindings]);

@@ -1,13 +1,16 @@
 import { readFile } from "node:fs/promises";
 
-import { parse as parseYaml } from "yaml";
+import { parseAllDocuments } from "yaml";
 
 import { DefaultPackageRoot } from "../config/types.js";
-import type {
-  LockPackage,
-  PnpmImporterDep,
-  PnpmLockfile,
-  Resolution,
+import {
+  PnpmLockfileSections,
+  type LockPackage,
+  type PnpmImporterDep,
+  type PnpmLockfile,
+  type PnpmLockfilePackage,
+  type PnpmLockfileSection,
+  type Resolution,
 } from "./types.js";
 
 /**
@@ -65,34 +68,131 @@ function extractPackageInfoFromName(
 }
 
 /**
- * Parses pnpm-lock.yaml content into a typed lockfile object.
- * Throws when the YAML is not a valid object.
+ * Wraps a lockfile parse failure in the user-facing pnpm-lock.yaml error.
  */
-export function parsePnpmLockfile(content: string): PnpmLockfile {
+function pnpmLockfileParseError(error: unknown): Error {
+  return new Error(
+    `Failed to parse pnpm-lock.yaml: ${error instanceof Error ? error.message : String(error)}`
+  );
+}
+
+/**
+ * True when `value` is a non-array object that can be treated as a lockfile document.
+ */
+function isLockfileObject(value: unknown): value is PnpmLockfile {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Parses every YAML document in pnpm-lock.yaml content.
+ * pnpm 12 writes a boot document first when the project pins pnpm or has config
+ * dependencies; the project graph is always the last document.
+ * Throws when the YAML is empty, invalid, or not a sequence of objects.
+ */
+export function parsePnpmLockfileDocuments(content: string): PnpmLockfile[] {
   try {
-    const parsed = parseYaml(content);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    const documents = parseAllDocuments(content);
+    const lockfiles: PnpmLockfile[] = [];
+    for (const document of documents) {
+      if (document.errors.length > 0) {
+        throw document.errors[0];
+      }
+      const parsed = document.toJS();
+      if (parsed == null) {
+        continue;
+      }
+      if (!isLockfileObject(parsed)) {
+        throw new Error("Parsed YAML is not an object");
+      }
+      lockfiles.push(parsed);
+    }
+    if (lockfiles.length === 0) {
       throw new Error("Parsed YAML is not an object");
     }
-    return parsed as PnpmLockfile;
+    return lockfiles;
   } catch (error) {
-    throw new Error(
-      `Failed to parse pnpm-lock.yaml: ${error instanceof Error ? error.message : String(error)}`
-    );
+    throw pnpmLockfileParseError(error);
   }
 }
 
 /**
- * Reads and resolves a pnpm lockfile on disk into dependency and devDependency lists.
- * Each packages-map entry is a scoped install keyed by its lockfile path.
+ * Parses pnpm-lock.yaml content into the project lockfile document.
+ * Single-document files return that document; two-document files return the last one.
+ * Throws when the YAML is not a valid object.
  */
-export async function resolvePnpmLockfile(filePath: string): Promise<Resolution> {
-  const lockfile = parsePnpmLockfile(await readFile(filePath, "utf8"));
+export function parsePnpmLockfile(content: string): PnpmLockfile {
+  const documents = parsePnpmLockfileDocuments(content);
+  return documents[documents.length - 1]!;
+}
+
+/**
+ * Unions one packages/snapshots map from every lockfile document.
+ * Documents are inventoried separately so a boot-document importer is not overwritten
+ * by the project importer that shares the `.` key.
+ */
+function unionPnpmPackageMaps(
+  documents: PnpmLockfile[],
+  section: PnpmLockfileSection
+): Record<string, PnpmLockfilePackage> {
+  const packages: Record<string, PnpmLockfilePackage> = {};
+  for (const document of documents) {
+    const map = document[section];
+    if (!map) {
+      continue;
+    }
+    for (const [key, pkg] of Object.entries(map)) {
+      packages[key] = pkg;
+    }
+  }
+  return packages;
+}
+
+/**
+ * Unions `packages` maps from every lockfile document into one install inventory.
+ */
+export function packagesFromPnpmDocuments(
+  documents: PnpmLockfile[]
+): Record<string, PnpmLockfilePackage> {
+  return unionPnpmPackageMaps(documents, PnpmLockfileSections.Packages);
+}
+
+/**
+ * Unions `snapshots` maps from every lockfile document into one install inventory.
+ */
+export function snapshotsFromPnpmDocuments(
+  documents: PnpmLockfile[]
+): Record<string, PnpmLockfilePackage> {
+  return unionPnpmPackageMaps(documents, PnpmLockfileSections.Snapshots);
+}
+
+/**
+ * Builds a single-document lockfile whose packages and snapshots union every document.
+ * Importers and settings stay on the project (last) document so scanners see boot
+ * packages without losing the project dependency graph.
+ */
+export function pnpmLockfileInstallInventory(
+  documents: PnpmLockfile[]
+): PnpmLockfile {
+  const project = documents[documents.length - 1]!;
+  return {
+    ...project,
+    packages: packagesFromPnpmDocuments(documents),
+    snapshots: snapshotsFromPnpmDocuments(documents),
+  };
+}
+
+/**
+ * Builds dependency and devDependency lists from a pnpm `packages` map.
+ * Each entry is a scoped install keyed by its lockfile path.
+ */
+function resolutionFromPnpmPackages(
+  packages: Record<string, PnpmLockfilePackage> | undefined
+): Resolution {
   const dependencies: LockPackage[] = [];
   const devDependencies: LockPackage[] = [];
 
-  if (lockfile.packages) {
-    for (const [key, pkg] of Object.entries(lockfile.packages)) {
+  if (packages) {
+    for (const [key, pkg] of Object.entries(packages)) {
       if (!pkg || typeof pkg !== "object") {
         continue;
       }
@@ -122,6 +222,26 @@ export async function resolvePnpmLockfile(filePath: string): Promise<Resolution>
   }
 
   return { dependencies, devDependencies };
+}
+
+/**
+ * Reads and resolves the project document of a pnpm lockfile into dependency lists.
+ * Two-document files use the last document so boot-only packages stay out of diffs.
+ */
+export async function resolvePnpmLockfile(filePath: string): Promise<Resolution> {
+  const lockfile = parsePnpmLockfile(await readFile(filePath, "utf8"));
+  return resolutionFromPnpmPackages(lockfile.packages);
+}
+
+/**
+ * Reads every lockfile document and unions their packages into one install inventory.
+ * Vulnerability scanners need boot-document packages that the project graph omits.
+ */
+export async function resolvePnpmInstalledLockfile(
+  filePath: string
+): Promise<Resolution> {
+  const documents = parsePnpmLockfileDocuments(await readFile(filePath, "utf8"));
+  return resolutionFromPnpmPackages(packagesFromPnpmDocuments(documents));
 }
 
 /**
