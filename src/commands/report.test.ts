@@ -41,6 +41,36 @@ const runner: ProcessRunner = {
 };
 
 /**
+ * Builds a pnpm 12 two-document lockfile with a boot document and a leftpad project graph.
+ */
+function twoDocumentLockfile(leftpadVersion: string): string {
+  return `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.30.1
+        version: 12.30.1
+packages:
+  pnpm@12.30.1:
+    version: 12.30.1
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      leftpad:
+        specifier: ${leftpadVersion}
+        version: ${leftpadVersion}
+packages:
+  leftpad@${leftpadVersion}:
+    version: ${leftpadVersion}
+`;
+}
+
+/**
  * Seeds a temp project with live + staged lockfiles and a prior report.json.
  */
 async function seedStagedProject(dir: string): Promise<void> {
@@ -465,6 +495,58 @@ packages:
           runner,
         });
         assert.equal(report.comparison, ReportComparisons.Proposal);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  it("diffs two-document pnpm lockfiles using the project document", async () => {
+    await withSafeChainStubs(async () => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-report-pnpm12-"));
+      await writeJsonFile(path.join(dir, "package.json"), {
+        name: "demo",
+        version: "1.0.0",
+        packageManager: "pnpm@12.30.1",
+        dependencies: { leftpad: "1.0.0" },
+      });
+      await writeFile(
+        path.join(dir, "pnpm-lock.yaml"),
+        twoDocumentLockfile("1.0.0")
+      );
+      const staged = path.join(dir, BEEFUP_DIR, "staged");
+      await writeJsonFile(path.join(staged, "package.json"), {
+        name: "demo",
+        version: "1.0.0",
+        packageManager: "pnpm@12.30.1",
+        dependencies: { leftpad: "1.3.0" },
+      });
+      await writeFile(
+        path.join(staged, "pnpm-lock.yaml"),
+        twoDocumentLockfile("1.3.0")
+      );
+      try {
+        const report = await runReport({
+          projectRoot: dir,
+          format: ReportFormats.Text,
+          runner,
+        });
+        const upgraded = report.diff.dependencies.filter(
+          (change) => change.name === "leftpad"
+        );
+        assert.equal(upgraded.length, 1);
+        assert.deepEqual(
+          upgraded[0]?.from.map((item) => item.version),
+          ["1.0.0"]
+        );
+        assert.deepEqual(
+          upgraded[0]?.to.map((item) => item.version),
+          ["1.3.0"]
+        );
+        assert.equal(
+          report.diff.dependencies.some((change) => change.name === "pnpm"),
+          false
+        );
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

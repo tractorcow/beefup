@@ -50,6 +50,10 @@ export interface PnpmImporter {
   devDependencies?: Record<string, PnpmImporterDep | string>;
   optionalDependencies?: Record<string, PnpmImporterDep | string>;
   peerDependencies?: Record<string, PnpmImporterDep | string>;
+  /** Boot-document config plugins; present only on the first document of a two-document lockfile. */
+  configDependencies?: Record<string, PnpmImporterDep | string>;
+  /** Boot-document pnpm pin; present only on the first document of a two-document lockfile. */
+  packageManagerDependencies?: Record<string, PnpmImporterDep | string>;
 }
 
 export interface PnpmLockfile {
@@ -58,3 +62,13 @@ export interface PnpmLockfile {
   packages?: Record<string, PnpmLockfilePackage>;
   snapshots?: Record<string, PnpmLockfilePackage>;
 }
+
+/** Lockfile map sections that list installed pnpm packages. */
+export const PnpmLockfileSections = {
+  Packages: "packages",
+  Snapshots: "snapshots",
+} as const;
+
+/** A pnpm lockfile map that records installed package metadata. */
+export type PnpmLockfileSection =
+  (typeof PnpmLockfileSections)[keyof typeof PnpmLockfileSections];

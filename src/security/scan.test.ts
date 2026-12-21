@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import { parse as parseYaml } from "yaml";
+
 import { BeefupError } from "../errors.js";
+import { writeJsonFile } from "../fsutil.js";
 import type { ProcessRunner } from "../pm/runner.js";
-import { PackageManagers } from "../project/types.js";
+import { LockfileNames, PackageManagers } from "../project/types.js";
 import { SecuritySources } from "./classify.js";
 import { urlForGhsa } from "./refs.js";
 import { scanProject } from "./scan.js";
@@ -137,6 +140,76 @@ describe("scanProject", () => {
       SecuritySources.NpmAudit,
       SecuritySources.CveLite,
     ]);
+  });
+
+  it("gives cve-lite a lockfile that unions boot and project packages", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-scan-pnpm12-"));
+    await writeJsonFile(path.join(dir, "package.json"), {
+      name: "demo",
+      version: "1.0.0",
+    });
+    await writeFile(
+      path.join(dir, LockfileNames.Pnpm),
+      `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.30.1
+        version: 12.30.1
+packages:
+  pnpm@12.30.1:
+    version: 12.30.1
+snapshots:
+  pnpm@12.30.1: {}
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      leftpad:
+        specifier: 1.0.0
+        version: 1.0.0
+packages:
+  leftpad@1.0.0:
+    version: 1.0.0
+snapshots:
+  leftpad@1.0.0: {}
+`
+    );
+
+    let scannedLock: Record<string, unknown> | undefined;
+    const runner: ProcessRunner = {
+      async run(_bin, args, cwd) {
+        if (args.includes("audit")) {
+          return { stdout: '{"vulnerabilities":{}}', stderr: "", code: 0 };
+        }
+        const scanRoot = args[0];
+        assert.ok(scanRoot);
+        scannedLock = parseYaml(
+          await readFile(path.join(scanRoot, LockfileNames.Pnpm), "utf8")
+        ) as Record<string, unknown>;
+        const filename = "cve-lite-scan-2026-01-01T00-00-00.json";
+        await writeFile(path.join(cwd, filename), JSON.stringify({ findings: [] }));
+        return { stdout: `JSON saved to ${filename}\n`, stderr: "", code: 0 };
+      },
+    };
+
+    await scanProject({
+      root: dir,
+      packageManager: PackageManagers.Pnpm,
+      pmBin: "pnpm",
+      prefixArgs: [],
+      runner,
+    });
+
+    const packages = scannedLock?.packages as Record<string, unknown> | undefined;
+    const snapshots = scannedLock?.snapshots as Record<string, unknown> | undefined;
+    assert.ok(packages?.["pnpm@12.30.1"]);
+    assert.ok(packages?.["leftpad@1.0.0"]);
+    assert.ok(snapshots?.["pnpm@12.30.1"]);
+    assert.ok(snapshots?.["leftpad@1.0.0"]);
   });
 
   it("throws when audit --json prints non-JSON text", async () => {
