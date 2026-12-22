@@ -6,6 +6,7 @@ import { CliOptionFlags, LogLevels } from "../config/types.js";
 import { BeefupError } from "../errors.js";
 import { createLogger, getLogger, setLogger } from "../log.js";
 import { PackageManagers } from "../project/types.js";
+import { YarnInstallFlags } from "./install.js";
 import {
   aikidoBinName,
   resetUnprotectedPmWarning,
@@ -19,6 +20,7 @@ describe("safe-chain helpers", () => {
   it("uses aikido binaries, not raw npm/pnpm", () => {
     assert.equal(aikidoBinName(PackageManagers.Npm), SafeChainBins.AikidoNpm);
     assert.equal(aikidoBinName(PackageManagers.Pnpm), SafeChainBins.AikidoPnpm);
+    assert.equal(aikidoBinName(PackageManagers.Yarn), SafeChainBins.AikidoYarn);
   });
 
   it("fails when the aikido binary is not on PATH", async () => {
@@ -127,6 +129,10 @@ describe("lockfileUpdateArgs", () => {
       "--lockfile-only",
       "--ignore-scripts",
       "--no-save",
+    ]);
+    assert.deepEqual(lockfileUpdateArgs(PackageManagers.Yarn), [
+      "install",
+      YarnInstallFlags.ModeUpdateLockfile,
     ]);
   });
 });

@@ -11,11 +11,11 @@ beefup stage --package-root ./app
 
 ## What it does
 
-1. Detects npm or pnpm from the lockfile (`package-lock.json` or `pnpm-lock.yaml`). If both exist, it uses `packageManager` in `package.json`.
-2. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
+1. Detects npm, pnpm, or Yarn from the lockfile (`package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`). If more than one lockfile exists, it uses `packageManager` in `package.json`. Yarn projects must be Berry (Yarn 2+).
+2. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm` / `aikido-yarn`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
 3. Prepares an isolated workspace (`worktree` or `inplace`).
-4. Rewrites direct dependency specs for the chosen mode, skipping `workspace:`, `file:`, `link:`, and `catalog:`. By default, also rewrites `package.json#overrides` and `pnpm-workspace.yaml#overrides` the same way (exact `1.18.1` → `^1.18.1` in same-major). Pass `--preserve-overrides` or set `preserveOverrides: true` to leave overrides unchanged.
-5. Regenerates the lockfile only (`npm update --package-lock-only` or `pnpm update --lockfile-only`), with `--ignore-scripts`. npm or pnpm output is shown while this runs. `--quiet-pm` hides it unless regeneration fails.
+4. Rewrites direct dependency specs for the chosen mode, skipping `workspace:`, `file:`, `link:`, `catalog:`, and Yarn `patch:` / `portal:` specs. By default, also rewrites `package.json#overrides`, `pnpm-workspace.yaml#overrides`, and Yarn `package.json#resolutions` the same way (exact `1.18.1` → `^1.18.1` in same-major). Pass `--preserve-overrides` or set `preserveOverrides: true` to leave overrides and resolutions unchanged.
+5. Regenerates the lockfile only (`npm update --package-lock-only`, `pnpm update --lockfile-only`, or `yarn install --mode=update-lockfile`). npm and pnpm also pass `--ignore-scripts`. Yarn’s update-lockfile mode skips linking, so lifecycle scripts do not run. Package-manager output is shown while this runs. `--quiet-pm` hides it unless regeneration fails.
 6. Re-pins those direct dependencies (and, by default, override targets) to the exact versions in the new lockfile.
 7. Copies manifests and the lockfile to `.beefup/staged`.
 8. Deletes `.beefup/prior` if it exists, so only a proposal snapshot remains.
@@ -32,8 +32,8 @@ beefup stage --package-root ./app
 | `--package-root` | path | project root, or `packageRoot` in project config (repeatable) |
 | `--format` | `html`, `markdown`, `text` | config `format`, else `html` (`report.json` is always written) |
 | `--no-safe-chain` | flag | off (this flag is the only way to bypass Safe Chain) |
-| `--preserve-overrides` | flag | config `preserveOverrides` (the flag forces preserve on) |
-| `--quiet-pm` | flag | off (hides npm/pnpm output unless regeneration fails) |
+| `--preserve-overrides` | flag | config `preserveOverrides` (the flag forces preserve on, including Yarn `resolutions`) |
+| `--quiet-pm` | flag | off (hides npm/pnpm/Yarn output unless regeneration fails) |
 | `--quiet`, `-q` | flag | off (suppress warnings) |
 | `--verbose`, `-V` | flag | off (log major steps and timings to stderr) |
 | `--debug` | flag | off (also log git and subprocess commands) |
@@ -49,7 +49,7 @@ Both strategies produce the same output: rewritten `package.json` file(s) and lo
 
 **`worktree` (default)** — `git worktree add --detach <package>/.beefup/work HEAD` from the **git root**. The live tree is never mutated. If `--package-root` is set, the package manager runs in that subdirectory of the worktree. Fails if the directory is not a git repository, or if `git status --porcelain` shows staged, unstaged, or untracked files **under that package root** outside any `.beefup/` directory (sibling packages and a previous stage's artefacts do not block re-stage). Leftover worktrees from a crashed run are removed first. Projects may gitignore `**/.beefup` so it stays out of everyday `git status`; Beefup does not edit `.gitignore`.
 
-**`inplace`** — backups every file Beefup might write (workspace `package.json` files, lockfile, `pnpm-workspace.yaml`) to `.beefup/backup`, mutates the real workspace so globs such as `apps/*` still resolve, copies the proposal to `.beefup/staged`, then restores the originals. Use this when the working tree is dirty. If `.beefup/IN_PROGRESS` is left behind after a crash, the next run restores from backup before starting.
+**`inplace`** — backups every file Beefup might write (workspace `package.json` files, lockfile, `pnpm-workspace.yaml`, `.npmrc`, `.yarnrc.yml`, `.yarnrc`) to `.beefup/backup`, mutates the real workspace so globs such as `apps/*` still resolve, copies the proposal to `.beefup/staged`, then restores the originals. Use this when the working tree is dirty. If `.beefup/IN_PROGRESS` is left behind after a crash, the next run restores from backup before starting.
 
 ```sh
 beefup stage --strategy inplace
@@ -60,8 +60,9 @@ beefup stage --strategy inplace
 After a successful stage, `<package>/.beefup/staged` contains only the proposed package files (so `app/package.json` is stored as `app/.beefup/staged/package.json`):
 
 - Root and workspace `package.json` files
-- `package-lock.json` or `pnpm-lock.yaml`
+- `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`
 - `pnpm-workspace.yaml` when present
+- `.npmrc`, `.yarnrc.yml`, or `.yarnrc` when present
 
 `--format` selects the human-readable file under `.beefup/report` (`REPORT.html` by default). `report.json` is always written. Stdout is automatic colour or plain text. See [report](report.md) for comparison context, file layout, and formats.
 

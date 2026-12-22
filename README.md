@@ -1,15 +1,15 @@
 # @tractorcow/beefup
 
-CLI for **staged, pinned, audited** npm/pnpm dependency upgrades. A proposed upgrade is written to `.beefup/staged` for review; nothing is applied to the live project until a later accept step.
+CLI for **staged, pinned, audited** npm, pnpm, and Yarn dependency upgrades. A proposed upgrade is written to `.beefup/staged` for review; nothing is applied to the live project until a later accept step.
 
 ## Prerequisites
 
 - Node.js 22+
-- [pnpm](https://pnpm.io/) 11.22.0 (see `packageManager` in `package.json`) or npm 12+
+- [pnpm](https://pnpm.io/) 11.22.0 (see `packageManager` in `package.json`), npm 12+, or Yarn 2+ (Berry)
 - Git
 - [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) wrapping the package manager
 
-Beefup **will not run** unless Safe Chain is enabled. It looks for `aikido-pnpm` / `aikido-npm`, or `safe-chain`, on `PATH`. That keeps lockfile updates and security scans behind Safe Chain’s malware checks and minimum package age. Pass `--no-safe-chain` only when you need to bypass that check and run the raw package manager.
+Beefup **will not run** unless Safe Chain is enabled. It looks for `aikido-pnpm` / `aikido-npm` / `aikido-yarn`, or `safe-chain`, on `PATH`. That keeps lockfile updates and security scans behind Safe Chain’s malware checks and minimum package age. Pass `--no-safe-chain` only when you need to bypass that check and run the raw package manager. Yarn Classic (1.x) is not supported: stage needs a lockfile-only update, which Berry provides as `yarn install --mode=update-lockfile`.
 
 ### Install Safe Chain
 
@@ -29,6 +29,7 @@ Then **restart your shell** and verify:
 ```sh
 pnpm safe-chain-verify
 # or: npm safe-chain-verify
+# or: yarn safe-chain-verify
 ```
 
 You should see `OK: Safe-chain works!`.

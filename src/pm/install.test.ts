@@ -16,6 +16,10 @@ describe("frozenInstallArgs", () => {
       frozenInstallArgs(PackageManagers.Pnpm),
       [...FrozenInstallArgv[PackageManagers.Pnpm]]
     );
+    assert.deepEqual(
+      frozenInstallArgs(PackageManagers.Yarn),
+      [...FrozenInstallArgv[PackageManagers.Yarn]]
+    );
     assert.equal(
       frozenInstallArgs(PackageManagers.Npm).includes("install"),
       false

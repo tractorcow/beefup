@@ -3,12 +3,19 @@ import { PackageManagers, type PackageManager } from "../project/types.js";
 import { formatRunFailure, type ProcessRunner } from "./runner.js";
 import type { ProtectedPm } from "./safe-chain.js";
 
+/** Yarn Berry install flags used for frozen installs and lockfile-only updates. */
+export const YarnInstallFlags = {
+  Immutable: "--immutable",
+  ModeUpdateLockfile: "--mode=update-lockfile",
+} as const;
+
 /**
  * Frozen-lockfile install argv per package manager (never a bare mutating install).
  */
 export const FrozenInstallArgv = {
   [PackageManagers.Npm]: ["ci"],
   [PackageManagers.Pnpm]: ["install", "--frozen-lockfile"],
+  [PackageManagers.Yarn]: ["install", YarnInstallFlags.Immutable],
 } as const;
 
 /**
@@ -20,7 +27,8 @@ export function frozenInstallArgs(packageManager: PackageManager): string[] {
 
 /**
  * Installs packages from the live lockfile through a Safe Chain–protected package manager.
- * Uses `npm ci` or `pnpm install --frozen-lockfile` so the reviewed lockfile is not rewritten.
+ * Uses `npm ci`, `pnpm install --frozen-lockfile`, or `yarn install --immutable`
+ * so the reviewed lockfile is not rewritten.
  */
 export async function installFromLockfile(options: {
   pm: ProtectedPm;

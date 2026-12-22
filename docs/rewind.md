@@ -13,8 +13,8 @@ beefup rewind --debug --package-root ./app HEAD~1
 ## What it does
 
 1. Requires a git repository. Fails on an invalid ref (`git rev-parse --verify`).
-2. Detects the live lockfile name (npm vs pnpm).
-3. Extracts `package.json` and that lockfile from the ref (`git show <ref>:<path>`), plus `pnpm-workspace.yaml` / `.npmrc` when they existed then. Paths are under `--package-root` when that option is set. Snapshots are written to that package's `.beefup/prior`.
+2. Detects the live lockfile name (npm, pnpm, or Yarn).
+3. Extracts `package.json` and that lockfile from the ref (`git show <ref>:<path>`), plus `pnpm-workspace.yaml` / `.npmrc` / `.yarnrc.yml` / `.yarnrc` when they existed then. Paths are under `--package-root` when that option is set. Snapshots are written to that package's `.beefup/prior`.
 4. Uses historic workspace globs to find nested `package.json` paths and extracts any that existed at that revision.
 5. Atomically replaces `.beefup/prior` with that snapshot and removes `.beefup/staged` if it exists.
 6. Runs `beefup report` in applied context (prior vs live).

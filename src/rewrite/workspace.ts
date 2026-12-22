@@ -13,8 +13,10 @@ import { rewritePackageJson } from "./constraints.js";
 import {
   rePinOverrideMap,
   rePinPackageJsonOverrides,
+  rePinPackageJsonResolutions,
   rewriteOverrideMap,
   rewritePackageJsonOverrides,
+  rewritePackageJsonResolutions,
 } from "./overrides.js";
 import { rePinPackageJson } from "./repin.js";
 
@@ -85,6 +87,7 @@ export async function rewriteWorkspace(
     let next = rewritePackageJson(pkg, mode);
     if (!options.preserveOverrides) {
       next = rewritePackageJsonOverrides(next, mode);
+      next = rewritePackageJsonResolutions(next, mode);
     }
     await writeJsonFile(ws.packageJsonPath, next);
   }
@@ -97,7 +100,8 @@ export async function rewriteWorkspace(
  * Re-pins every workspace package.json to exact versions from the given lockfile.
  * npm workspaces resolve hoisted root installs and workspace links.
  * pnpm reads each importer's own locked versions (hoisting is not used).
- * Unless `preserveOverrides` is set, also re-pins override targets.
+ * Yarn looks up each importer package.json spec in the shared lockfile.
+ * Unless `preserveOverrides` is set, also re-pins override and Yarn resolution targets.
  */
 export async function repinWorkspace(
   root: string,
@@ -120,6 +124,7 @@ export async function repinWorkspace(
     let next = rePinPackageJson(pkg, locked);
     if (!options.preserveOverrides) {
       next = rePinPackageJsonOverrides(next, locked);
+      next = rePinPackageJsonResolutions(next, locked);
     }
     await writeJsonFile(ws.packageJsonPath, next);
   }

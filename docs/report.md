@@ -24,12 +24,12 @@ Proposal reports appear after `stage`. Applied reports appear after `accept`, `r
 
 ## What it does
 
-1. Detects npm or pnpm from the live lockfile.
+1. Detects npm, pnpm, or Yarn from the live lockfile.
 2. Chooses comparison trees as above. Fails if neither snapshot lockfile exists (`run beefup stage or beefup rewind first`).
-3. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
+3. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm` / `aikido-yarn`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
 4. Diffs the two lockfiles path-for-path (including nested installs and multiple versions of the same package). Displayed from/to columns list unique version tags only.
-5. Evaluates range, override, and alignment policy on the **after** tree (staged for a proposal, live for an applied report).
-6. Scans both trees with `npm audit` / `pnpm audit` and Beefup’s pinned `cve-lite-cli`, then classifies findings as introduced, unresolved, or fixed.
+5. Evaluates range, override, Yarn resolution, and alignment policy on the **after** tree (staged for a proposal, live for an applied report).
+6. Scans both trees with `npm audit` / `pnpm audit` / `yarn npm audit --all --recursive` and Beefup’s pinned `cve-lite-cli`, then classifies findings as introduced, unresolved, or fixed.
 7. Writes `.beefup/report/report.json` and one human-readable file for `--format`.
 8. Prints a colour or plain-text report to stdout. Error-severity policy findings then fail the command; introduced findings warn on stderr but do not fail.
 

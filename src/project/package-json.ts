@@ -9,6 +9,8 @@ export interface PackageJson {
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   overrides?: Record<string, unknown>;
+  /** Yarn selective version pins; treated like npm/pnpm `overrides`. */
+  resolutions?: Record<string, unknown>;
   beefup?: unknown;
   pnpm?: { overrides?: Record<string, unknown> };
 }

@@ -26,7 +26,7 @@ function workspacePatterns(pkg: PackageJson): string[] {
 }
 
 /**
- * Lists the root package plus every workspace package under npm/pnpm workspace globs.
+ * Lists the root package plus every workspace package under npm/pnpm/Yarn workspace globs.
  */
 export async function listWorkspacePackages(
   root: string
@@ -75,8 +75,17 @@ export async function listWorkspacePackages(
 }
 
 /**
+/** Optional config files copied with manifests when they exist. */
+const WritableConfigFiles = {
+  PnpmWorkspace: "pnpm-workspace.yaml",
+  Npmrc: ".npmrc",
+  YarnrcYml: ".yarnrc.yml",
+  Yarnrc: ".yarnrc",
+} as const;
+
+/**
  * Lists relative paths Beefup may rewrite: workspace package.json files, lockfile,
- * and optional pnpm-workspace.yaml / .npmrc when present.
+ * and optional pnpm-workspace.yaml / .npmrc / Yarn rc files when present.
  */
 export async function listWritableRelativePaths(
   root: string,
@@ -92,11 +101,10 @@ export async function listWritableRelativePaths(
     );
   }
   rels.push(lockfileName);
-  if (await pathExists(path.join(root, "pnpm-workspace.yaml"))) {
-    rels.push("pnpm-workspace.yaml");
-  }
-  if (await pathExists(path.join(root, ".npmrc"))) {
-    rels.push(".npmrc");
+  for (const name of Object.values(WritableConfigFiles)) {
+    if (await pathExists(path.join(root, name))) {
+      rels.push(name);
+    }
   }
   return rels;
 }

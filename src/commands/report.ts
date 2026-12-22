@@ -20,7 +20,7 @@ import { pathExists, readJsonFile, removePath } from "../fsutil.js";
 import { resolveLockfile } from "../lockfile/resolve.js";
 import { getLogger } from "../log.js";
 import { defaultProcessRunner, type ProcessRunner } from "../pm/runner.js";
-import { assertNpmVersion, resolveProtectedPm } from "../pm/safe-chain.js";
+import { assertPackageManagerVersion, resolveProtectedPm } from "../pm/safe-chain.js";
 import { assertPolicy, evaluatePolicy } from "../policy/evaluate.js";
 import { detectProject } from "../project/detect.js";
 import { collectDirectDependencyNames } from "../project/direct-deps.js";
@@ -32,7 +32,6 @@ import {
   ReportFileNames,
   stagedDir,
 } from "../project/paths.js";
-import { PackageManagers } from "../project/types.js";
 import { ansiColorEnabled } from "../report/ansi.js";
 import { renderHtml } from "../report/html.js";
 import { renderMarkdown } from "../report/markdown.js";
@@ -52,7 +51,7 @@ export interface ReportOptions {
   runner?: ProcessRunner;
   /** Force proposal or applied trees; otherwise auto-selected. */
   comparison?: ReportComparison;
-  /** When true, skip Safe Chain and use npm/pnpm directly. */
+  /** When true, skip Safe Chain and use npm/pnpm/Yarn directly. */
   noSafeChain?: boolean;
 }
 
@@ -147,9 +146,7 @@ export async function runReport(options: ReportOptions): Promise<StageReport> {
   const protectedPm = await resolveProtectedPm(project.packageManager, {
     noSafeChain,
   });
-  if (project.packageManager === PackageManagers.Npm) {
-    await assertNpmVersion(protectedPm);
-  }
+  await assertPackageManagerVersion(protectedPm, project.packageManager);
 
   const beforeLock = path.join(trees.beforeRoot, project.lockfileName);
   const afterLock = path.join(trees.afterRoot, project.lockfileName);

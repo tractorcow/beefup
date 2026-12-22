@@ -237,18 +237,19 @@ async function assertPackageRootOnDisk(
   }
   if (!(await hasLockfile(resolved.absolute))) {
     throw new BeefupError(
-      `no ${LockfileNames.Pnpm} or ${LockfileNames.Npm} at ${resolved.absolute}`
+      `no ${LockfileNames.Pnpm}, ${LockfileNames.Npm}, or ${LockfileNames.Yarn} at ${resolved.absolute}`
     );
   }
 }
 
 /**
- * Returns true when `dir` contains an npm or pnpm lockfile.
+ * Returns true when `dir` contains an npm, pnpm, or Yarn lockfile.
  */
 async function hasLockfile(dir: string): Promise<boolean> {
   return (
     (await pathExists(path.join(dir, LockfileNames.Pnpm))) ||
-    (await pathExists(path.join(dir, LockfileNames.Npm)))
+    (await pathExists(path.join(dir, LockfileNames.Npm))) ||
+    (await pathExists(path.join(dir, LockfileNames.Yarn)))
   );
 }
 

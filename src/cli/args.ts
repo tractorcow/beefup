@@ -27,11 +27,11 @@ export interface CliArgs {
   packageRoot?: string[];
   /** Set only when `--format` is passed. Otherwise project config applies. */
   format?: ReportFormat;
-  /** When true, skip Safe Chain and use npm/pnpm directly. */
+  /** When true, skip Safe Chain and use npm/pnpm/Yarn directly. */
   noSafeChain: boolean;
   /** When true, leave override pins unchanged during stage. */
   preserveOverrides: boolean;
-  /** When true, hide npm/pnpm output unless the command fails. */
+  /** When true, hide npm/pnpm/Yarn output unless the command fails. */
   quietPm: boolean;
   /** Set only when a verbosity flag is passed. Otherwise project config applies. */
   logLevel?: LogLevel;
@@ -170,9 +170,9 @@ OPTIONS:
     ${CliOptionFlags.Dir} <path>                 Project directory (default: cwd)
     ${CliOptionFlags.PackageRoot} <path>       Directory with package.json and lockfile (repeatable; default: project root or config)
     ${CliOptionFlags.Format} ${Object.values(ReportFormats).join("|")}  Human-readable file under ${BEEFUP_DIR}/report (default: config or ${ReportFormats.Html}; ${ReportFileNames.Json} is always written)
-    ${CliOptionFlags.NoSafeChain}            Bypass Safe Chain and use npm/pnpm directly
-    ${CliOptionFlags.PreserveOverrides}       Leave package.json / workspace overrides unchanged during stage
-    ${CliOptionFlags.QuietPm}              Hide npm/pnpm output unless the command fails
+    ${CliOptionFlags.NoSafeChain}            Bypass Safe Chain and use npm/pnpm/yarn directly
+    ${CliOptionFlags.PreserveOverrides}       Leave package.json / workspace overrides and Yarn resolutions unchanged during stage
+    ${CliOptionFlags.QuietPm}              Hide npm/pnpm/yarn output unless the command fails
     ${CliOptionFlags.Quiet}, ${CliOptionFlags.QuietShort}                Suppress warnings
     ${CliOptionFlags.Verbose}, ${CliOptionFlags.VerboseShort}            Log major steps to stderr
     ${CliOptionFlags.Debug}                   Log steps, timings, and subprocess commands

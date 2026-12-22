@@ -212,6 +212,33 @@ snapshots:
     assert.ok(snapshots?.["leftpad@1.0.0"]);
   });
 
+  it("parses Yarn Berry NDJSON audit output", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-scan-yarn-"));
+    const runner: ProcessRunner = {
+      async run(_bin, args, cwd) {
+        if (args.includes("audit")) {
+          return {
+            stdout:
+              '{"value":"nth-check","children":{"ID":1093882,"Issue":"nth-check issue","URL":"https://github.com/advisories/GHSA-rp65-9cf3-cjxr","Severity":"high","Tree Versions":["1.0.2"]}}\n',
+            stderr: "",
+            code: 1,
+          };
+        }
+        const filename = "cve-lite-scan-2026-01-01T00-00-00.json";
+        await writeFile(path.join(cwd, filename), JSON.stringify({ findings: [] }));
+        return { stdout: `JSON saved to ${filename}\n`, stderr: "", code: 0 };
+      },
+    };
+    const findings = await scanProject({
+      root: dir,
+      packageManager: PackageManagers.Yarn,
+      pmBin: "yarn",
+      prefixArgs: [],
+      runner,
+    });
+    assert.equal(findings[0]?.id, "GHSA-rp65-9cf3-cjxr");
+  });
+
   it("throws when audit --json prints non-JSON text", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-scan-"));
     const runner: ProcessRunner = {

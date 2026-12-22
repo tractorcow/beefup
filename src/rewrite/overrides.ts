@@ -1,5 +1,5 @@
 import type { UpgradeMode } from "../config/types.js";
-import { parseOverrideKey } from "../policy/overrides.js";
+import { packageNameFromPinKey } from "../policy/overrides.js";
 import type { PackageJson } from "../project/package-json.js";
 import { rewriteConstraint, shouldSkipSpec } from "./constraints.js";
 import type { LockedVersions } from "./repin.js";
@@ -60,17 +60,16 @@ export function rePinOverrideMap(
         continue;
       }
       const packageName =
-        key === "." && parentName ? parentName : parseOverrideKey(key).name;
+        key === "." && parentName ? parentName : packageNameFromPinKey(key);
       const version = locked.get(packageName);
       next[key] = version ?? value;
       continue;
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      const { name } = parseOverrideKey(key);
       next[key] = rePinOverrideMap(
         value as Record<string, unknown>,
         locked,
-        name
+        packageNameFromPinKey(key)
       );
       continue;
     }
@@ -108,5 +107,38 @@ export function rePinPackageJsonOverrides(
   return {
     ...pkg,
     overrides: rePinOverrideMap(pkg.overrides, locked),
+  };
+}
+
+/**
+ * Rewrites `package.json#resolutions` string targets for the upgrade mode.
+ * Yarn uses resolutions as the counterpart to npm/pnpm overrides.
+ */
+export function rewritePackageJsonResolutions(
+  pkg: PackageJson,
+  mode: UpgradeMode
+): PackageJson {
+  if (!pkg.resolutions || typeof pkg.resolutions !== "object") {
+    return pkg;
+  }
+  return {
+    ...pkg,
+    resolutions: rewriteOverrideMap(pkg.resolutions, mode),
+  };
+}
+
+/**
+ * Re-pins `package.json#resolutions` string targets to locked versions.
+ */
+export function rePinPackageJsonResolutions(
+  pkg: PackageJson,
+  locked: LockedVersions
+): PackageJson {
+  if (!pkg.resolutions || typeof pkg.resolutions !== "object") {
+    return pkg;
+  }
+  return {
+    ...pkg,
+    resolutions: rePinOverrideMap(pkg.resolutions, locked),
   };
 }

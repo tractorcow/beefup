@@ -9,6 +9,7 @@ import { pathExists, readJsonFile } from "../fsutil.js";
 import { parseNpmLockfile } from "../lockfile/npm.js";
 import { parsePnpmLockfile } from "../lockfile/pnpm.js";
 import type { NpmLockfile, PnpmLockfile } from "../lockfile/types.js";
+import { parseYarnLockfile, type YarnLockfile } from "../lockfile/yarn.js";
 import type { PackageJson } from "../project/package-json.js";
 import { PackageManagers, type PackageManager } from "../project/types.js";
 import { listWorkspacePackages } from "../project/workspace.js";
@@ -40,10 +41,12 @@ export async function evaluatePolicy(
   const pkg = await readJsonFile<PackageJson>(path.join(root, "package.json"));
   const lockPath = path.join(root, lockfileName);
   const lockContent = await readFile(lockPath, "utf8");
-  const lock: NpmLockfile | PnpmLockfile =
+  const lock: NpmLockfile | PnpmLockfile | YarnLockfile =
     packageManager === PackageManagers.Npm
       ? parseNpmLockfile(lockContent)
-      : parsePnpmLockfile(lockContent);
+      : packageManager === PackageManagers.Yarn
+        ? parseYarnLockfile(lockContent)
+        : parsePnpmLockfile(lockContent);
 
   let workspaceOverrides: Record<string, unknown> | undefined;
   const workspacePath = path.join(root, "pnpm-workspace.yaml");
@@ -65,7 +68,7 @@ export async function evaluatePolicy(
     ranges.push(...findRangeIssues(wsPkg, config, label));
   }
 
-  const normalized = normalizeLockForOverrides(packageManager, lock);
+  const normalized = normalizeLockForOverrides(packageManager, lock, pkg);
   const overrides = [
     ...findStaleOverridePins(pkg, normalized, workspaceOverrides),
     ...findWorkspaceOverrideDrift(pkg, workspaceOverrides),
