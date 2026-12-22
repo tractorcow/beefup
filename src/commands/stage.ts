@@ -9,12 +9,11 @@ import {
 } from "../config/types.js";
 import { getLogger } from "../log.js";
 import { defaultProcessRunner, type ProcessRunner } from "../pm/runner.js";
-import { assertNpmVersion, resolveProtectedPm } from "../pm/safe-chain.js";
+import { assertPackageManagerVersion, resolveProtectedPm } from "../pm/safe-chain.js";
 import { regenerateLockfile } from "../pm/update.js";
 import { collectStagedOutputs, removePriorOutputs } from "../project/collect.js";
 import { detectProject } from "../project/detect.js";
 import { resolveCommandPackageRoot } from "../project/package-root.js";
-import { PackageManagers } from "../project/types.js";
 import type { StageReport } from "../report/types.js";
 import { lockfilePathFor, repinWorkspace, rewriteWorkspace } from "../rewrite/workspace.js";
 import { createStageStrategy } from "../strategy/index.js";
@@ -29,7 +28,7 @@ export interface StageOptions {
   strategy?: StageStrategyName;
   /** Overrides config `format` when set. */
   format?: ReportFormat;
-  /** When true, skip Safe Chain and use npm/pnpm directly. */
+  /** When true, skip Safe Chain and use npm/pnpm/Yarn directly. */
   noSafeChain?: boolean;
   /** When true, leave override pins unchanged (overrides CLI/config default). */
   preserveOverrides?: boolean;
@@ -68,9 +67,7 @@ export async function runStage(options: StageOptions): Promise<StageReport> {
   const protectedPm = await resolveProtectedPm(project.packageManager, {
     noSafeChain,
   });
-  if (project.packageManager === PackageManagers.Npm) {
-    await assertNpmVersion(protectedPm);
-  }
+  await assertPackageManagerVersion(protectedPm, project.packageManager);
 
   const strategy = createStageStrategy(
     strategyName,

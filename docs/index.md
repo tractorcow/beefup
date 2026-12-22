@@ -1,6 +1,6 @@
 # Beefup documentation
 
-Beefup proposes npm and pnpm dependency upgrades without applying them. It rewrites version constraints, regenerates a lockfile without installing packages or running lifecycle scripts, then writes the result under `.beefup/staged` for review. The human-readable report defaults to `.beefup/report/REPORT.html`; stdout is colour on a TTY.
+Beefup proposes npm, pnpm, and Yarn dependency upgrades without applying them. It rewrites version constraints, regenerates a lockfile without installing packages or running lifecycle scripts, then writes the result under `.beefup/staged` for review. The human-readable report defaults to `.beefup/report/REPORT.html`; stdout is colour on a TTY.
 
 The live project is left unchanged until you run `beefup accept`. After accept, `.beefup/prior` holds the previous live manifests so you can `revert` or compare the applied upgrade. `.beefup/staged` and `.beefup/prior` are mutually exclusive: `stage` deletes prior, `accept` / `rewind` / `revert` delete staged.
 
@@ -22,7 +22,7 @@ Progress logs go to **stderr** so the report on stdout stays clean. The default 
 
 Use `--verbose` or `--debug` when a command looks stuck (lockfile regeneration, frozen install, audit, `git show` of a large lockfile).
 
-npm and pnpm output from lockfile regeneration and frozen installs is shown on the terminal while the command runs. `--quiet-pm` hides that output and prints it only when the command fails. Only that flag hides it. Audit and vulnerability-scan output stays captured either way.
+npm, pnpm, and Yarn output from lockfile regeneration and frozen installs is shown on the terminal while the command runs. `--quiet-pm` hides that output and prints it only when the command fails. Only that flag hides it. Audit and vulnerability-scan output stays captured either way.
 
 `--no-safe-chain` is invocation-only. It prints one `warning:` on stderr even when the log level is `quiet`.
 
@@ -39,6 +39,6 @@ npm and pnpm output from lockfile regeneration and frozen installs is shown on t
 ## Requirements
 
 - Node.js 22+
-- pnpm 11.22.0 or npm 12+
+- pnpm 11.22.0, npm 12+, or Yarn 2+ (Berry). Yarn Classic 1.x is not supported.
 - [Aikido Safe Chain](https://github.com/AikidoSec/safe-chain) wrapping the package manager (or `--no-safe-chain` to bypass)
-- A `package-lock.json` or `pnpm-lock.yaml` in the target project
+- A `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock` in the target project

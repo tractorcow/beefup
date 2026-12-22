@@ -16,12 +16,31 @@ import { LockfileNames, PackageManagers, type PackageManager } from "../project/
 import { mergeFindings, type SecurityFinding } from "./classify.js";
 import { parseCveLiteJson } from "./cve-lite.js";
 import { parseNpmAuditJson } from "./npm-audit.js";
+import { isYarnAuditPayload, parseYarnAuditJson } from "./yarn-audit.js";
 
 /** Manifest copied into a temporary cve-lite scan root. */
 const ScanManifestNames = {
   PackageJson: "package.json",
   PnpmWorkspace: "pnpm-workspace.yaml",
 } as const;
+
+/** Yarn Berry audit CLI tokens. */
+export const YarnAuditCli = {
+  Npm: "npm",
+  Audit: "audit",
+  Json: "--json",
+  All: "--all",
+  Recursive: "--recursive",
+} as const;
+
+/** Yarn Berry audit argv: all workspaces, including transitive packages. */
+export const YarnAuditArgv = [
+  YarnAuditCli.Npm,
+  YarnAuditCli.Audit,
+  YarnAuditCli.Json,
+  YarnAuditCli.All,
+  YarnAuditCli.Recursive,
+] as const;
 
 /**
  * Leaves the original scan root in place when no temporary inventory is needed.
@@ -156,7 +175,21 @@ async function scanWithCveLite(
 }
 
 /**
- * Runs npm/pnpm audit and cve-lite against a project root and merges findings.
+ * Audit argv for the project's package manager.
+ * Yarn Berry uses `yarn npm audit` across workspaces and transitive installs.
+ */
+function auditCommandArgs(packageManager: PackageManager): string[] {
+  if (packageManager === PackageManagers.Npm) {
+    return ["audit", "--json", "--package-lock-only"];
+  }
+  if (packageManager === PackageManagers.Yarn) {
+    return [...YarnAuditArgv];
+  }
+  return ["audit", "--json"];
+}
+
+/**
+ * Runs npm/pnpm/Yarn audit and cve-lite against a project root and merges findings.
  */
 export async function scanProject(options: {
   root: string;
@@ -166,20 +199,24 @@ export async function scanProject(options: {
   runner: ProcessRunner;
 }): Promise<SecurityFinding[]> {
   const projectRoot = path.resolve(options.root);
-  const auditArgs = [
-    ...options.prefixArgs,
-    ...(options.packageManager === PackageManagers.Npm
-      ? ["audit", "--json", "--package-lock-only"]
-      : ["audit", "--json"]),
-  ];
+  const auditArgs = [...options.prefixArgs, ...auditCommandArgs(options.packageManager)];
   const audit = await options.runner.run(options.pmBin, auditArgs, projectRoot);
   const auditRaw = audit.stdout || audit.stderr;
-  if (auditRaw.trim() && !isJsonPayload(auditRaw)) {
+  const yarnAudit = options.packageManager === PackageManagers.Yarn;
+  if (yarnAudit) {
+    if (!isYarnAuditPayload(auditRaw)) {
+      throw new BeefupError(
+        `audit --json did not return JSON (output: ${outputSnippet(auditRaw)})`
+      );
+    }
+  } else if (auditRaw.trim() && !isJsonPayload(auditRaw)) {
     throw new BeefupError(
       `audit --json did not return JSON (output: ${outputSnippet(auditRaw)})`
     );
   }
-  const auditFindings = parseNpmAuditJson(auditRaw);
+  const auditFindings = yarnAudit
+    ? parseYarnAuditJson(auditRaw)
+    : parseNpmAuditJson(auditRaw);
 
   const cveRoot = await prepareCveLiteScanRoot(
     projectRoot,

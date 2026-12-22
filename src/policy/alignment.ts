@@ -6,6 +6,7 @@ import {
 } from "../config/types.js";
 import { extractPackageInfoFromName } from "../lockfile/pnpm.js";
 import type { NpmLockfile, PnpmLockfile } from "../lockfile/types.js";
+import { yarnEntryPackage, type YarnLockfile } from "../lockfile/yarn.js";
 import {
   DIRECT_DEP_FIELDS,
   type PackageJson,
@@ -49,7 +50,7 @@ function expectedVersion(pkg: PackageJson, source: string): string | undefined {
  */
 function collectLockVersions(
   packageManager: PackageManager,
-  lock: NpmLockfile | PnpmLockfile,
+  lock: NpmLockfile | PnpmLockfile | YarnLockfile,
   names: Set<string>
 ): Map<string, Set<string>> {
   const found = new Map<string, Set<string>>();
@@ -73,6 +74,17 @@ function collectLockVersions(
       const name = parts[parts.length - 1];
       if (name) {
         add(name, meta.version);
+      }
+    }
+    return found;
+  }
+
+  if (packageManager === PackageManagers.Yarn) {
+    const yarn = lock as YarnLockfile;
+    for (const [key, entry] of Object.entries(yarn.entries ?? {})) {
+      const info = yarnEntryPackage(key, entry);
+      if (info) {
+        add(info.name, info.version);
       }
     }
     return found;
@@ -106,7 +118,7 @@ function checkGroup(
   group: AlignedGroup,
   pkg: PackageJson,
   packageManager: PackageManager,
-  lock: NpmLockfile | PnpmLockfile,
+  lock: NpmLockfile | PnpmLockfile | YarnLockfile,
   workspaceOverrides: Record<string, unknown> | undefined,
   defaultAction: AlignmentAction
 ): AlignmentFinding[] {
@@ -146,6 +158,9 @@ function checkGroup(
   const overrideMaps: Array<{ label: string; map: Record<string, unknown> }> = [];
   if (pkg.overrides && typeof pkg.overrides === "object") {
     overrideMaps.push({ label: "package.json#overrides", map: pkg.overrides });
+  }
+  if (pkg.resolutions && typeof pkg.resolutions === "object") {
+    overrideMaps.push({ label: "package.json#resolutions", map: pkg.resolutions });
   }
   if (workspaceOverrides) {
     overrideMaps.push({
@@ -198,7 +213,7 @@ export function findAlignmentIssues(
   config: BeefupConfig,
   pkg: PackageJson,
   packageManager: PackageManager,
-  lock: NpmLockfile | PnpmLockfile,
+  lock: NpmLockfile | PnpmLockfile | YarnLockfile,
   workspaceOverrides?: Record<string, unknown>
 ): AlignmentFinding[] {
   const findings: AlignmentFinding[] = [];

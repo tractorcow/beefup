@@ -7,7 +7,7 @@ import {
 } from "../project/package-json.js";
 
 const SKIP_SPEC =
-  /^(workspace:|file:|link:|catalog:|npm:|http:|https:|git\+|git:|github:|gitlab:|bitbucket:|portal:|pkg:)/;
+  /^(workspace:|file:|link:|catalog:|npm:|http:|https:|git\+|git:|github:|gitlab:|bitbucket:|portal:|patch:|pkg:)/;
 
 /**
  * Returns true when a dependency spec should not be rewritten (protocols, paths).

@@ -2,12 +2,20 @@
 export const PackageManagers = {
   Npm: "npm",
   Pnpm: "pnpm",
+  Yarn: "yarn",
 } as const;
 
-/** Lockfile basenames Beefup detects for npm and pnpm. */
+/** Lockfile basenames Beefup detects for npm, pnpm, and Yarn. */
 export const LockfileNames = {
   Npm: "package-lock.json",
   Pnpm: "pnpm-lock.yaml",
+  Yarn: "yarn.lock",
+} as const;
+
+/** Minimum package-manager majors Beefup will invoke. */
+export const MinimumPackageManagerMajors = {
+  Npm: 12,
+  Yarn: 2,
 } as const;
 
 /** Detected or configured package manager for a project. */

@@ -49,7 +49,7 @@ When the package root is `.`, the repo and package files are the same path and a
 | `logLevel` | `quiet`, `warn`, `info`, `debug` | `warn` | Stderr verbosity. CLI `--log-level`, `--quiet`, `--verbose`, and `--debug` override this. On a multi-root run the repo config is used. |
 | `bannedRanges` | string[] | `["latest", "*"]` | Dependency specs that fail policy after re-pin. |
 | `preferExact` | boolean | `true` | Warn when a leftover range such as `^1.2.3` remains. |
-| `preserveOverrides` | boolean | `false` | When `true`, leave `overrides` unchanged during stage. When `false`, rewrite and re-pin override targets like direct deps. CLI `--preserve-overrides` forces `true`. |
+| `preserveOverrides` | boolean | `false` | When `true`, leave `overrides` and Yarn `resolutions` unchanged during stage. When `false`, rewrite and re-pin those pins like direct deps. CLI `--preserve-overrides` forces `true`. |
 | `alignment` | `error`, `warn` | `error` | Default for aligned-group mismatches. |
 | `alignedGroups` | object[] | `[]` | Groups of packages that must share a version; `onMismatch` may override `alignment` per group. |
 | `packageRoot` | string or string[] | `.` | Package directories (literal paths or globs) relative to the config file. Each must contain `package.json` and a lockfile. |
@@ -60,7 +60,7 @@ The command name, a rewind git ref, `--dir`, `--no-safe-chain`, `--quiet-pm`, `-
 
 ## Package roots
 
-A **package root** is a directory with `package.json` and `package-lock.json` or `pnpm-lock.yaml`. Beefup does not require an npm/pnpm workspace or a root lockfile.
+A **package root** is a directory with `package.json` and `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`. Beefup does not require an npm/pnpm/Yarn workspace or a root lockfile.
 
 Each package root is its own Beefup project: `.beefup/staged`, `.beefup/prior`, `.beefup/report`, and the worktree/backup live **inside that directory**. Gitignore `**/.beefup` (Beefup does not edit `.gitignore`). This is a breaking change from older releases, which always wrote `.beefup/` at `--dir`.
 

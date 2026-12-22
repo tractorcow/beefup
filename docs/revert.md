@@ -10,12 +10,12 @@ beefup revert --package-root ./app
 
 ## What it does
 
-1. Detects npm or pnpm from the lockfile. Fails if `.beefup/prior` has no matching lockfile (`run beefup accept` or `beefup rewind` first).
+1. Detects npm, pnpm, or Yarn from the lockfile. Fails if `.beefup/prior` has no matching lockfile (`run beefup accept` or `beefup rewind` first).
 2. Fails if `.beefup/IN_PROGRESS` exists. Re-run `beefup stage` to restore the live tree.
 3. Fails if Safe Chain is not available, unless `--no-safe-chain` is set.
-4. Copies prior `package.json` files, the lockfile, and `pnpm-workspace.yaml` / `.npmrc` when present onto the live project.
+4. Copies prior `package.json` files, the lockfile, and `pnpm-workspace.yaml` / `.npmrc` / `.yarnrc.yml` / `.yarnrc` when present onto the live project.
 5. Removes `.beefup/staged` if it exists, so only `.beefup/prior` remains.
-6. Installs with `npm ci` or `pnpm install --frozen-lockfile` through Safe Chain.
+6. Installs with `npm ci`, `pnpm install --frozen-lockfile`, or `yarn install --immutable` through Safe Chain.
 7. Regenerates `.beefup/report` in the **applied** context (prior vs live).
 
 There is no policy gate: prior was previously live. Scripts may run, same as accept.
@@ -30,7 +30,7 @@ There is no policy gate: prior was previously live. Scripts may run, same as acc
 | `--package-root` | path | project root, or `packageRoot` in project config (repeatable) |
 | `--format` | `html`, `markdown`, `text` | config `format`, else `html` |
 | `--no-safe-chain` | flag | off (this flag is the only way to bypass Safe Chain) |
-| `--quiet-pm` | flag | off (hides npm/pnpm output unless the install fails) |
+| `--quiet-pm` | flag | off (hides npm/pnpm/Yarn output unless the install fails) |
 | `--quiet`, `-q` | flag | off (suppress warnings) |
 | `--verbose`, `-V` | flag | off (log major steps and timings to stderr) |
 | `--debug` | flag | off (also log git and subprocess commands) |

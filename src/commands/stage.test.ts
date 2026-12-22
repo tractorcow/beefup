@@ -10,9 +10,11 @@ import { withSafeChainStubs } from "../__tests__/with-safe-chain-stubs.js";
 import { runStage } from "../commands/stage.js";
 import { ReportFormats, StageStrategies } from "../config/types.js";
 import { pathExists, readJsonFile, writeJsonFile } from "../fsutil.js";
+import { YarnInstallFlags } from "../pm/install.js";
 import type { ProcessRunner } from "../pm/runner.js";
 import type { PackageJson } from "../project/package-json.js";
 import { BEEFUP_DIR, priorDir } from "../project/paths.js";
+import { LockfileNames } from "../project/types.js";
 
 const execFile = promisify(execFileCallback);
 
@@ -231,6 +233,78 @@ describe("runStage", () => {
           true
         );
         assert.equal(await pathExists(path.join(dir, BEEFUP_DIR)), false);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  it("stages a Yarn Berry project from yarn.lock", async () => {
+    await withSafeChainStubs(async () => {
+      const dir = await mkdtemp(path.join(os.tmpdir(), "beefup-stage-yarn-"));
+      await writeJsonFile(path.join(dir, "package.json"), {
+        name: "demo",
+        version: "1.0.0",
+        packageManager: "yarn@4.15.0",
+        dependencies: { leftpad: "1.0.0" },
+      });
+      await writeFile(
+        path.join(dir, LockfileNames.Yarn),
+        `__metadata:
+  version: 10
+  cacheKey: 10c0
+
+"leftpad@npm:1.0.0":
+  version: 1.0.0
+  resolution: "leftpad@npm:1.0.0"
+  checksum: 10c0/7a1c0b6e4d2f8a9c1b3e5d7f9a0c2e4b6d8f0a1c3e5b7d9f1a3c5e7b9d0f2a4c8b1d3e5f7a9c0b2d4e6f8a0c1b3d5e7f9a0c2b4d6e8f0a1c3b5d7e9f0a2c4aaa
+  languageName: node
+  linkType: hard
+`
+      );
+      const yarnRunner: ProcessRunner = {
+        async run(_bin, args, cwd) {
+          if (args.includes(YarnInstallFlags.ModeUpdateLockfile)) {
+            await writeFile(
+              path.join(cwd, LockfileNames.Yarn),
+              `__metadata:
+  version: 10
+  cacheKey: 10c0
+
+"leftpad@npm:^1.0.0":
+  version: 1.3.0
+  resolution: "leftpad@npm:1.3.0"
+  checksum: 10c0/8b2d1c7f5e3a9b0d2c4f6a8e0b1d3f5a7c9e1b3d5f7a9c0e2b4d6f8a0c1e3b5d9c2e4f6a8b0d1c3e5f7a9b0d2c4e6f8a0b1d3c5e7f9a0b2d4c6e8f0a1b3d5aaa
+  languageName: node
+  linkType: hard
+`
+            );
+            return { stdout: "", stderr: "", code: 0 };
+          }
+          if (args.includes("audit")) {
+            return { stdout: "", stderr: "", code: 0 };
+          }
+          return { stdout: "[]", stderr: "", code: 0 };
+        },
+      };
+      try {
+        await runStage({
+          projectRoot: dir,
+          strategy: StageStrategies.Inplace,
+          format: ReportFormats.Text,
+          runner: yarnRunner,
+        });
+        const live = await readJsonFile<PackageJson>(path.join(dir, "package.json"));
+        const staged = await readJsonFile<PackageJson>(
+          path.join(dir, ".beefup", "staged", "package.json")
+        );
+        assert.equal(live.dependencies?.leftpad, "1.0.0");
+        assert.equal(staged.dependencies?.leftpad, "1.3.0");
+        const stagedLock = await readFile(
+          path.join(dir, ".beefup", "staged", LockfileNames.Yarn),
+          "utf8"
+        );
+        assert.match(stagedLock, /1\.3\.0/);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

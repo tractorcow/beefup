@@ -1,14 +1,19 @@
 import { BeefupError } from "../errors.js";
 import { PackageManagers, type PackageManager } from "../project/types.js";
+import { YarnInstallFlags } from "./install.js";
 import { formatRunFailure, type ProcessRunner } from "./runner.js";
 import type { ProtectedPm } from "./safe-chain.js";
 
 /**
  * Returns lockfile-only update CLI args for the given package manager.
+ * Yarn Berry uses `install --mode=update-lockfile`, which skips linking and scripts.
  */
 export function lockfileUpdateArgs(packageManager: PackageManager): string[] {
   if (packageManager === PackageManagers.Npm) {
     return ["update", "--package-lock-only", "--ignore-scripts"];
+  }
+  if (packageManager === PackageManagers.Yarn) {
+    return ["install", YarnInstallFlags.ModeUpdateLockfile];
   }
   return ["update", "--lockfile-only", "--ignore-scripts", "--no-save"];
 }

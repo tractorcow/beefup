@@ -2,7 +2,7 @@
   "name": "@tractorcow/beefup",
   "version": "1.7.0",
   "type": "module",
-  "description": "Staged, pinned, audited dependency upgrades for npm and pnpm.",
+  "description": "Staged, pinned, audited dependency upgrades for npm, pnpm, and Yarn.",
   "packageManager": "pnpm@11.22.0",
   "bin": {
     "beefup": "./dist/bin.js"
@@ -27,6 +27,7 @@
     "upgrade",
     "npm",
     "pnpm",
+    "yarn",
     "lockfile",
     "security",
     "cve",

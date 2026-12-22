@@ -16,6 +16,7 @@ export type FindingSeverity =
 /** Closed set of scanners that can produce a security finding. */
 export const SecuritySources = {
   NpmAudit: "npm-audit",
+  YarnAudit: "yarn-audit",
   CveLite: "cve-lite",
 } as const;
 
@@ -59,6 +60,7 @@ const SEVERITY_ORDER: FindingSeverity[] = [
 /** Canonical scanner order for merged `sources` lists in reports. */
 const SOURCE_ORDER: SecuritySource[] = [
   SecuritySources.NpmAudit,
+  SecuritySources.YarnAudit,
   SecuritySources.CveLite,
 ];
 

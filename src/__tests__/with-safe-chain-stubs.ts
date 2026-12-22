@@ -30,7 +30,7 @@ export async function withIsolatedPathStubs<T>(
 }
 
 /**
- * Puts stub `aikido-pnpm` / `aikido-npm` / `safe-chain` binaries on PATH for `fn`.
+ * Puts stub `aikido-pnpm` / `aikido-npm` / `aikido-yarn` / `safe-chain` binaries on PATH for `fn`.
  * Production code only needs `which` to succeed; ProcessRunner mocks handle execution.
  */
 export async function withSafeChainStubs<T>(fn: () => Promise<T>): Promise<T> {
@@ -38,6 +38,7 @@ export async function withSafeChainStubs<T>(fn: () => Promise<T>): Promise<T> {
     [
       aikidoBinName(PackageManagers.Pnpm),
       aikidoBinName(PackageManagers.Npm),
+      aikidoBinName(PackageManagers.Yarn),
       SafeChainBins.Wrapper,
     ],
     fn
@@ -57,7 +58,19 @@ async function withStubbedPath<T>(
   try {
     for (const name of names) {
       const stub = path.join(dir, name);
-      await writeFile(stub, "#!/bin/sh\nexit 0\n", "utf8");
+      await writeFile(
+        stub,
+        `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "--version" ]; then
+    echo "12.0.0"
+    exit 0
+  fi
+done
+exit 0
+`,
+        "utf8"
+      );
       await chmod(stub, 0o755);
     }
     if (isolated) {

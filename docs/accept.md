@@ -10,14 +10,14 @@ beefup accept --package-root ./app
 
 ## What it does
 
-1. Detects npm or pnpm from the lockfile. Fails if `<package>/.beefup/staged` has no matching lockfile (`run beefup stage first`).
+1. Detects npm, pnpm, or Yarn from the lockfile. Fails if `<package>/.beefup/staged` has no matching lockfile (`run beefup stage first`).
 2. Fails if `<package>/.beefup/IN_PROGRESS` exists (an in-place stage was interrupted). Re-run `beefup stage` to restore the live tree.
-3. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
-4. Re-checks range, override, and alignment policy on the staged files. Error-severity findings refuse the accept; warnings print to stderr.
+3. Fails if Safe Chain is not available (`aikido-npm` / `aikido-pnpm` / `aikido-yarn`, or `safe-chain` on `PATH`), unless `--no-safe-chain` is set.
+4. Re-checks range, override, resolution, and alignment policy on the staged files. Error-severity findings refuse the accept; warnings print to stderr.
 5. Copies live writable files into `.beefup/prior` (the baseline for `revert` and applied reports).
-6. Copies staged `package.json` files, the lockfile, and `pnpm-workspace.yaml` / `.npmrc` when present into the live project.
+6. Copies staged `package.json` files, the lockfile, and `pnpm-workspace.yaml` / `.npmrc` / `.yarnrc.yml` / `.yarnrc` when present into the live project.
 7. Removes `.beefup/staged`. After accept, only `.beefup/prior` remains as a snapshot.
-8. Installs with `npm ci` or `pnpm install --frozen-lockfile` through Safe Chain (never bare `npm install`).
+8. Installs with `npm ci`, `pnpm install --frozen-lockfile`, or `yarn install --immutable` through Safe Chain (never a bare mutating install).
 9. Regenerates `.beefup/report` in the **applied** context (`.beefup/prior` vs live).
 
 ## Options
@@ -28,7 +28,7 @@ beefup accept --package-root ./app
 | `--package-root` | path | project root, or `packageRoot` in project config (repeatable) |
 | `--format` | `html`, `markdown`, `text` | config `format`, else `html` |
 | `--no-safe-chain` | flag | off (this flag is the only way to bypass Safe Chain) |
-| `--quiet-pm` | flag | off (hides npm/pnpm output unless the install fails) |
+| `--quiet-pm` | flag | off (hides npm/pnpm/Yarn output unless the install fails) |
 | `--quiet`, `-q` | flag | off (suppress warnings) |
 | `--verbose`, `-V` | flag | off (log major steps and timings to stderr) |
 | `--debug` | flag | off (also log git and subprocess commands) |

@@ -4,9 +4,10 @@ import { PackageManagers, type PackageManager } from "../project/types.js";
 import { resolveNpmLockfile } from "./npm.js";
 import { resolvePnpmLockfile } from "./pnpm.js";
 import type { Resolution } from "./types.js";
+import { resolveYarnLockfile } from "./yarn.js";
 
 /**
- * Resolves direct dependency versions from an npm or pnpm lockfile.
+ * Resolves installed package versions from an npm, pnpm, or Yarn lockfile.
  */
 export async function resolveLockfile(
   lockfilePath: string,
@@ -14,6 +15,9 @@ export async function resolveLockfile(
 ): Promise<Resolution> {
   if (packageManager === PackageManagers.Npm) {
     return resolveNpmLockfile(lockfilePath);
+  }
+  if (packageManager === PackageManagers.Yarn) {
+    return resolveYarnLockfile(lockfilePath);
   }
   return resolvePnpmLockfile(lockfilePath);
 }

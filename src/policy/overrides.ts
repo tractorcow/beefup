@@ -3,6 +3,7 @@ import semver from "semver";
 import { AlignmentActions, BannedRangeTags, type AlignmentAction } from "../config/types.js";
 import { stripPnpmPeerSuffix } from "../lockfile/pnpm.js";
 import type { NpmLockfile, PnpmLockfile } from "../lockfile/types.js";
+import { yarnEntryPackage, type YarnLockfile } from "../lockfile/yarn.js";
 import type { PackageJson } from "../project/package-json.js";
 import { PackageManagers, type PackageManager } from "../project/types.js";
 
@@ -14,6 +15,29 @@ export interface OverrideFinding {
 }
 
 const BANNED_OVERRIDE_TAGS: Set<string> = new Set([BannedRangeTags.Latest]);
+
+/**
+ * Extracts the target package name from an npm override or Yarn resolution key.
+ * Yarn keys may be a glob prefix, a parent/child path, or a scoped package.
+ */
+export function packageNameFromPinKey(key: string): string {
+  let rest = key;
+  if (rest.startsWith("**/")) {
+    rest = rest.slice(3);
+  }
+  if (rest.startsWith("@")) {
+    return parseOverrideKey(rest).name;
+  }
+  const scoped = rest.match(/\/(@[^/]+\/[^/@]+)/);
+  if (scoped?.[1]) {
+    return parseOverrideKey(scoped[1]).name;
+  }
+  const slash = rest.lastIndexOf("/");
+  if (slash !== -1) {
+    return parseOverrideKey(rest.slice(slash + 1)).name;
+  }
+  return parseOverrideKey(rest).name;
+}
 
 /**
  * Parses an override key into a package name and optional version selector.
@@ -112,9 +136,9 @@ function flattenOverrides(
   const pins: FlatPin[] = [];
   for (const [key, value] of Object.entries(node)) {
     if (typeof value === "string") {
-      const { name, selector } = parseOverrideKey(key);
+      const { selector } = parseOverrideKey(key);
       pins.push({
-        logicalName: name,
+        logicalName: packageNameFromPinKey(key),
         selector,
         targetRaw: value,
         trail: [...trail, key],
@@ -126,11 +150,11 @@ function flattenOverrides(
       continue;
     }
     const nested = value as Record<string, unknown>;
-    const { name: parentName } = parseOverrideKey(key);
+    const parentName = packageNameFromPinKey(key);
     if (typeof nested["."] === "string") {
-      const { name, selector } = parseOverrideKey(key);
+      const { selector } = parseOverrideKey(key);
       pins.push({
-        logicalName: name,
+        logicalName: parentName,
         selector,
         targetRaw: nested["."],
         trail: [...trail, key, "."],
@@ -142,9 +166,9 @@ function flattenOverrides(
         continue;
       }
       if (typeof childVal === "string") {
-        const { name, selector } = parseOverrideKey(childKey);
+        const { selector } = parseOverrideKey(childKey);
         pins.push({
-          logicalName: name,
+          logicalName: packageNameFromPinKey(childKey),
           selector,
           targetRaw: childVal,
           trail: [...trail, key, childKey],
@@ -194,6 +218,35 @@ function collectRequestedRanges(
     }
   }
   return requests;
+}
+
+/**
+ * Converts a Yarn lockfile into an npm-like packages map for override checks.
+ * Root manifest requests are stored under the empty key, matching npm.
+ */
+export function normalizeYarnLock(
+  lock: YarnLockfile,
+  pkg?: PackageJson
+): { packages: Record<string, unknown> } {
+  const packages: Record<string, Record<string, unknown>> = {};
+  if (pkg) {
+    packages[""] = {
+      dependencies: pkg.dependencies ?? {},
+      optionalDependencies: pkg.optionalDependencies ?? {},
+      peerDependencies: pkg.peerDependencies ?? {},
+      devDependencies: pkg.devDependencies ?? {},
+    };
+  }
+  for (const [key, entry] of Object.entries(lock.entries)) {
+    const info = yarnEntryPackage(key, entry);
+    packages[key] = {
+      version: info?.version ?? entry.version,
+      dependencies: entry.dependencies ?? {},
+      optionalDependencies: entry.optionalDependencies ?? {},
+      peerDependencies: entry.peerDependencies ?? {},
+    };
+  }
+  return { packages };
 }
 
 /**
@@ -312,13 +365,16 @@ function asOverrideMap(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Merges package.json and pnpm-workspace.yaml overrides. Workspace keys win on conflict.
+ * Merges package.json overrides, Yarn resolutions, and pnpm-workspace.yaml overrides.
+ * Workspace keys win on conflict.
  */
 function mergeOverrideMaps(
   pkgOverrides: Record<string, unknown>,
-  workspaceOverrides: Record<string, unknown> | undefined
+  workspaceOverrides: Record<string, unknown> | undefined,
+  resolutions?: Record<string, unknown>
 ): Record<string, unknown> {
   return {
+    ...asOverrideMap(resolutions),
     ...pkgOverrides,
     ...asOverrideMap(workspaceOverrides),
   };
@@ -334,7 +390,11 @@ export function findStaleOverridePins(
   lock: NpmLockfile | { packages?: Record<string, unknown> },
   workspaceOverrides?: Record<string, unknown>
 ): OverrideFinding[] {
-  const overrides = mergeOverrideMaps(asOverrideMap(pkg.overrides), workspaceOverrides);
+  const overrides = mergeOverrideMaps(
+    asOverrideMap(pkg.overrides),
+    workspaceOverrides,
+    pkg.resolutions
+  );
   if (Object.keys(overrides).length === 0) {
     return [];
   }
@@ -443,10 +503,14 @@ export function findWorkspaceOverrideDrift(
  */
 export function normalizeLockForOverrides(
   packageManager: PackageManager,
-  lock: NpmLockfile | PnpmLockfile
+  lock: NpmLockfile | PnpmLockfile | YarnLockfile,
+  pkg?: PackageJson
 ): { packages?: Record<string, unknown> } {
   if (packageManager === PackageManagers.Pnpm) {
     return normalizePnpmLock(lock as PnpmLockfile);
+  }
+  if (packageManager === PackageManagers.Yarn) {
+    return normalizeYarnLock(lock as YarnLockfile, pkg);
   }
   return lock as NpmLockfile;
 }

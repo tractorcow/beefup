@@ -26,6 +26,8 @@ const HistoricRootFiles = {
   PackageJson: "package.json",
   PnpmWorkspace: "pnpm-workspace.yaml",
   Npmrc: ".npmrc",
+  YarnrcYml: ".yarnrc.yml",
+  Yarnrc: ".yarnrc",
 } as const;
 
 export interface RewindOptions {
@@ -34,7 +36,7 @@ export interface RewindOptions {
   gitRef: string;
   /** Overrides config `format` when set. */
   format?: ReportFormat;
-  /** When true, skip Safe Chain and use npm/pnpm directly. */
+  /** When true, skip Safe Chain and use npm/pnpm/Yarn directly. */
   noSafeChain?: boolean;
   runner?: ProcessRunner;
 }
@@ -106,6 +108,25 @@ export async function runRewind(options: RewindOptions): Promise<StageReport> {
       resolved,
       gitPathFromPackageRelative(packageRoot.relative, HistoricRootFiles.Npmrc),
       HistoricRootFiles.Npmrc,
+      projectRoot,
+      extractRoot,
+      false
+    );
+    await extractHistoricFile(
+      resolved,
+      gitPathFromPackageRelative(
+        packageRoot.relative,
+        HistoricRootFiles.YarnrcYml
+      ),
+      HistoricRootFiles.YarnrcYml,
+      projectRoot,
+      extractRoot,
+      false
+    );
+    await extractHistoricFile(
+      resolved,
+      gitPathFromPackageRelative(packageRoot.relative, HistoricRootFiles.Yarnrc),
+      HistoricRootFiles.Yarnrc,
       projectRoot,
       extractRoot,
       false
